@@ -58,8 +58,12 @@ def check(sketch):
 
     # E1 / E2: sıfır ve çok küçük öğeler
     for eid, pr in prims.items():
-        size = math.dist(pr[1], pr[2]) if pr[0] == "line" else pr[2]
-        kind = "çizgi" if pr[0] == "line" else "yarıçap"
+        if pr[0] == "poly":
+            size, kind = geom.length(pr), "spline"
+        elif pr[0] == "line":
+            size, kind = math.dist(pr[1], pr[2]), "çizgi"
+        else:
+            size, kind = pr[2], "yarıçap"
         mid = _mid(pr)
         if size < ZERO:
             issues.append(Issue("E1", "error", f"Sıfır uzunlukta {kind}", [mid], [eid]))
@@ -68,8 +72,33 @@ def check(sketch):
                                 f"Çok küçük öğe ({_fmt(geom.length(pr))} < {_fmt(TINY)})",
                                 [mid], [eid]))
 
-    # E3: birleşmemiş yakın düğümler
-    ids = list(sketch.points)
+    # E7 / E8 / W3: spline denetimleri
+    for eid, e in sketch.entities.items():
+        if e["type"] not in ("spline", "fitspline"):
+            continue
+        pts = [sketch.points[p] for p in e["p"]]
+        for a, b in zip(pts, pts[1:]):
+            if math.dist(a, b) < TINY:
+                what = "kontrol" if e["type"] == "spline" else "geçiş"
+                issues.append(Issue("E8", "error",
+                                    f"Çakışık {what} noktaları: sivri uç oluşur",
+                                    [a], [eid]))
+                break
+        else:
+            cross = geom.self_intersections(prims[eid][1])
+            if cross:
+                issues.append(Issue("E7", "error", "Spline kendini kesiyor", cross[:1], [eid]))
+            n = _inflections(geom.curve(sketch, eid))
+            if n and not e.get("cons"):
+                issues.append(Issue("W3", "info", f"Spline'da {n} büküm noktası var "
+                                                  "(eğrilik yön değiştiriyor)", entities=[eid]))
+
+    # E3: birleşmemiş yakın düğümler (CV spline'ın eğri üzerinde olmayan ara noktaları hariç)
+    inner = set()
+    for e in sketch.entities.values():
+        if e["type"] == "spline":
+            inner.update(e["p"][1:-1])
+    ids = [p for p in sketch.points if p not in inner]
     for i, a in enumerate(ids):
         pa = sketch.points[a]
         for b in ids[i + 1:]:
@@ -114,7 +143,19 @@ def check(sketch):
     return Report(issues, an)
 
 
+def _inflections(curve, n=200, eps=1e-9):
+    """Eğriliğin işaret değiştirdiği yer sayısı (sıfıra çok yakın değerler atlanır)."""
+    signs = []
+    for i in range(1, n):
+        k = curve.curvature(i / n)
+        if abs(k) > eps:
+            signs.append(k > 0)
+    return sum(1 for a, b in zip(signs, signs[1:]) if a != b)
+
+
 def _mid(pr):
+    if pr[0] == "poly":
+        return pr[1][len(pr[1]) // 2]
     if pr[0] == "line":
         return ((pr[1][0] + pr[2][0]) / 2, (pr[1][1] + pr[2][1]) / 2)
     c, r = pr[1], pr[2]

@@ -29,10 +29,14 @@ IDLE_OPEN = (1.00, 0.65, 0.30, 0.8)
 PREVIEW = (1.00, 1.00, 1.00, 0.6)
 LABEL = (0.90, 0.90, 0.90, 0.9)
 GLYPH = (0.75, 0.85, 0.95, 0.55)
+HULL = (0.70, 0.70, 0.75, 0.45)
+COMB = (0.95, 0.45, 0.85, 0.55)
+COMB_ENV = (0.95, 0.45, 0.85, 0.9)
 
 GLYPHS = {
     "horizontal": "Y", "vertical": "D", "parallel": "//", "perpendicular": "⊥",
-    "equal": "=", "tangent": "T", "point_on": "o", "midpoint": "M", "fix": "S",
+    "equal": "=", "tangent": "T", "curvature": "G2", "point_on": "o", "midpoint": "M",
+    "fix": "S",
 }
 
 _handles = []
@@ -165,10 +169,16 @@ def constraint_anchor(sk, con):
             a, b = sk.points[refs[0]], sk.points[refs[1]]
         return ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), store.fmt(v)
     g = GLYPHS.get(t, "?")
+    if t in ("tangent", "curvature"):
+        joint = sk.shared_end(*refs)
+        if joint is not None:
+            return tuple(sk.points[joint]), g
     target = refs[-1] if t in ("point_on", "midpoint") else refs[0]
     if target in sk.points:
         return tuple(sk.points[target]), g
     pr = geom.primitive(sk, target)
+    if pr[0] == "poly":
+        return pr[1][len(pr[1]) // 3], g
     if pr[0] == "line":
         a, b = pr[1], pr[2]
         return (a[0] * 0.65 + b[0] * 0.35, a[1] * 0.65 + b[1] * 0.35), g

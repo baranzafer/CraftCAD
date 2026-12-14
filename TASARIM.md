@@ -40,8 +40,14 @@ CraftCAD'de:
 | E4 | Düğümsüz kesişim yok: iki öğe, ortak düğümleri dışında kesişmez | Hata |
 | E5 | Üst üste binen (çakışan) öğe yok | Hata |
 | E6 | Kısıtlar tutuyor: çözücü yakınsadı, artık < 1e-6 mm | Hata |
+| E7 | Spline kendini kesmez | Hata |
+| E8 | Spline'da art arda iki kontrol / geçiş noktası çakışmaz (sivri uç) | Hata |
 | W1 | Taslak tam kısıtlı değil (DOF > 0) | Bilgi |
 | W2 | Açık uç (yalnızca bir öğeye bağlı düğüm) | Bilgi |
+| W3 | Spline'da büküm noktası (eğrilik işaret değiştiriyor) | Bilgi |
+
+Ortak uçta süreklilik: iki öğe de uçtan içeri parametrelendiğinde teğetler zıt yönlü olmalı
+(Teğet, G1); G2'de ayrıca işaretli eğrilikler toplamı sıfırdır (eğrilik vektörü aynı).
 
 Yardımcı (construction) öğeler E4 / E5 / W2 dışında tutulur.
 

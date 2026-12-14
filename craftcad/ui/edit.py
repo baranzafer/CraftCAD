@@ -21,18 +21,22 @@ TOOLS = {
     "LINE": ("Çizgi", "L"),
     "CIRCLE": ("Daire", "O"),
     "ARC": ("Merkezli yay", "A"),
+    "SPLINE": ("CV spline", "S"),
+    "FITSPLINE": ("Noktalardan geçen spline", "I"),
     "DIM": ("Ölçü", "D"),
     "HV": ("Yatay / Dikey", "H"),
     "PARALLEL": ("Paralel", "P"),
     "PERP": ("Dik", "U"),
     "EQUAL": ("Eşit", "E"),
     "TANGENT": ("Teğet", "T"),
+    "SMOOTH": ("Pürüzsüz (G2)", "Shift+T"),
     "POINT_ON": ("Üzerinde", "K"),
     "MIDPOINT": ("Orta nokta", "M"),
     "FIX": ("Sabitle", "F"),
     "CONS": ("Yardımcı geometri", "G"),
 }
-KEYS = {v[1]: k for k, v in TOOLS.items()}
+KEYS = {v[1]: k for k, v in TOOLS.items() if len(v[1]) == 1}
+SPLINE_TOOLS = {"SPLINE": "spline", "FITSPLINE": "fitspline"}
 
 # kısıt araçları: araç -> (kısıt türü, seçim sırası kodları)
 PICK = {
@@ -41,6 +45,7 @@ PICK = {
     "PERP": ("perpendicular", "LL"),
     "EQUAL": ("equal", "EE"),
     "TANGENT": ("tangent", "EE"),
+    "SMOOTH": ("curvature", "EE"),
     "POINT_ON": ("point_on", "PE"),
     "MIDPOINT": ("midpoint", "PL"),
     "FIX": ("fix", "P"),
@@ -88,6 +93,7 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
         self.msg, self.msg_err = "", False
         self.drag_pid = None
         self.show_issues = False
+        self.comb = False
         self.refresh_report()
         if self.align_view:
             self.align()
@@ -97,6 +103,13 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
         return {"RUNNING_MODAL"}
 
     def reset_stage(self):
+        # Aracın bu aşamada koyduğu ama hiçbir öğeye bağlanmamış düğümler silinir
+        # (ör. çizginin ilk tıklaması Esc ile iptal edildi).
+        for pid in getattr(self, "stage_new", ()):
+            if pid in self.sk.points and not self.sk.users_of_point(pid) \
+                    and not self.sk.constraints_of(pid):
+                self.sk.delete_point(pid)
+        self.stage_new = set()
         self.stage = []         # aracın seçtiği noktalar (düğüm kimlikleri)
         self.picks = []         # kısıt araçlarında seçilen öğe / düğümler
         self.pending = []       # öğe oluşturulunca eklenecek Üzerinde kısıtları
@@ -171,6 +184,7 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
 
     def load_state(self, j):
         from ..core.model import Sketch
+        self.stage_new = set()
         self.sk = Sketch.from_json(j)
         self.reset_stage()
         self.selection.clear()
@@ -204,9 +218,9 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
         if self.area:
             self.area.header_text_set(text)
         context.workspace.status_text_set(
-            "W Seç · L Çizgi · O Daire · A Yay · D Ölçü · H Y/D · P Paralel · U Dik · E Eşit · "
-            "T Teğet · K Üzerinde · M Orta · F Sabitle · G Yardımcı · X Sil · Ctrl+Z · "
-            "B Görünüm · Enter Bitir · Esc Çık")
+            "W Seç · L Çizgi · O Daire · A Yay · S CV spline · I Geçen spline · D Ölçü · "
+            "H Y/D · P Paralel · U Dik · E Eşit · T Teğet · Shift+T G2 · K Üzerinde · M Orta · "
+            "F Sabitle · G Yardımcı · C Tarak · X Sil · B Görünüm · Enter Bitir · Esc Çık")
 
     # ------------------------------------------------------------------ yakalama
     def hit(self, mx, my, want="any", exclude=()):
@@ -238,16 +252,7 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
         return best
 
     def nearest_on(self, eid, xy):
-        pr = geom.primitive(self.sk, eid)
-        if pr[0] == "line":
-            (ax, ay), (bx, by) = pr[1], pr[2]
-            dx, dy = bx - ax, by - ay
-            L2 = dx * dx + dy * dy or 1e-12
-            t = max(0.0, min(1.0, ((xy[0] - ax) * dx + (xy[1] - ay) * dy) / L2))
-            return (ax + t * dx, ay + t * dy)
-        c, r = pr[1], pr[2]
-        a = math.atan2(xy[1] - c[1], xy[0] - c[0])
-        return (c[0] + r * math.cos(a), c[1] + r * math.sin(a))
+        return geom.nearest_point(self.sk, eid, xy)
 
     def update_cursor(self, mx, my):
         raw = self.mouse_to_sketch(mx, my)
@@ -365,6 +370,8 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
                              "LEFT_ALT", "RIGHT_ALT"} and t != "TIMER"
 
         if t == "RIGHTMOUSE":
+            if self.tool in SPLINE_TOOLS and self.stage:
+                return self.finish_spline()
             if self.stage or self.picks or self.dim:
                 self.reset_stage()
                 self.say("İptal")
@@ -376,6 +383,8 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
                 return True
             return "EXIT"
         if t in ("RET", "NUMPAD_ENTER"):
+            if self.tool in SPLINE_TOOLS and self.stage:
+                return self.finish_spline()
             if self.typed or self.dim:
                 return self.apply_typed()
             rep = rules.check(self.sk)
@@ -401,10 +410,16 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
         if t == "B" and not event.ctrl:
             self.align()
             return True
-        if t in KEYS and not (event.ctrl or event.alt or event.shift):
+        if t == "C" and not (event.ctrl or event.shift or self.typed):
+            self.comb = not self.comb
+            self.say("Eğrilik tarağı " + ("açık" if self.comb else "kapalı"))
+            return True
+        shift_tool = "SMOOTH" if t == "T" and event.shift and not event.ctrl else None
+        if shift_tool or (t in KEYS and not (event.ctrl or event.alt or event.shift)):
             if self.typed:
                 return True
-            self.tool = KEYS[t]
+            self.reset_stage()
+            self.tool = shift_tool or KEYS[t]
             self.reset_stage()
             self.say("")
             self.update_cursor(mx, my)
@@ -440,6 +455,8 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
             return self.click_circle()
         if tool == "ARC":
             return self.click_arc()
+        if tool in SPLINE_TOOLS:
+            return self.click_spline()
         if tool == "DIM":
             return self.click_dim(event)
         if tool == "CONS":
@@ -457,9 +474,45 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
         if self.hover and self.hover[0] == "P":
             return self.hover[1]
         pid = self.sk.add_point(*self.cursor)
+        self.stage_new.add(pid)
         if self.hover and self.hover[0] == "E":
             self.pending.append((pid, self.hover[1]))
         return pid
+
+    def click_spline(self):
+        """Her tık bir nokta ekler. Var olan bir düğüme tık (ilk nokta hariç) spline'ı orada
+        bitirir; Enter / sağ tık da bitirir."""
+        if self.stage and self.hover and self.hover[0] == "P":
+            if self.hover[1] in self.stage:
+                return True
+            self.stage.append(self.hover[1])
+            return self.finish_spline()
+        if self.stage:                       # ara noktalar başka öğeye yapışmaz
+            self.hover = None if self.tool == "SPLINE" else self.hover
+            pid = self.sk.add_point(*(self.raw if self.tool == "SPLINE" else self.cursor))
+            self.stage_new.add(pid)
+            if self.tool == "FITSPLINE" and self.hover and self.hover[0] == "E":
+                self.pending.append((pid, self.hover[1]))
+            self.stage.append(pid)
+            return True
+        self.stage = [self.place()]
+        return True
+
+    def finish_spline(self):
+        kind = SPLINE_TOOLS[self.tool]
+        need = 3 if kind == "spline" else 2
+        if len(self.stage) < need:
+            self.reset_stage()
+            self.say(f"Spline için en az {need} nokta gerekir", True)
+            return True
+        sp = self.sk.add_spline(self.stage, kind)
+        bad = self.apply_pending()
+        self.reset_stage()
+        self.commit("CV spline" if kind == "spline" else "Noktalardan geçen spline")
+        if bad:
+            self.say("Bazı noktalar öğe üzerine bağlanamadı", True)
+        del sp
+        return True
 
     def apply_pending(self):
         bad = 0
@@ -571,6 +624,9 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
         kind, ref = self.hover
         if kind == "E" and not self.stage:
             e = self.sk.entities[ref]
+            if e["type"] not in ("line", "circle", "arc"):
+                self.say("Spline'a ölçü verilmez: noktalarını ölçülendirin", True)
+                return True
             ctype = {"line": "length", "circle": "diameter", "arc": "radius"}[e["type"]]
             existing = next((cid for cid, c in self.sk.constraints.items()
                              if c["type"] == ctype and c["refs"] == [ref]), None)
@@ -729,9 +785,49 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
         if self.show_issues:
             draw.points([self.world(self.sk.points[p]) for p in self.error_pts
                          if p in self.sk.points], draw.ERROR, 12)
+        hull = []
+        for e in self.sk.entities.values():
+            if e["type"] == "spline":
+                pts = [self.world(self.sk.points[p]) for p in e["p"]]
+                hull.extend(draw.polyline_pairs(pts))
+        draw.lines(hull, draw.HULL, 1.0)
+        if self.comb:
+            self.draw_comb()
         self.draw_preview()
 
+    def draw_comb(self):
+        """Eğrilik tarağı: diş boyu eğrilikle orantılı, en uzun diş taslak boyutunun %15'i."""
+        combs = {eid: geom.comb(self.sk, eid) for eid in self.sk.entities}
+        kmax = max((abs(k) for c in combs.values() for _, _, k in c), default=0.0)
+        if kmax < 1e-12 or not self.sk.points:
+            return
+        xs = [p[0] for p in self.sk.points.values()]
+        ys = [p[1] for p in self.sk.points.values()]
+        size = math.hypot(max(xs) - min(xs), max(ys) - min(ys)) or 1.0
+        scale = 0.15 * size / kmax
+        teeth, env = [], []
+        for samples in combs.values():
+            tips = []
+            for p, n, kv in samples:
+                tip = (p[0] - n[0] * kv * scale, p[1] - n[1] * kv * scale)
+                teeth.extend((self.world(p), self.world(tip)))
+                tips.append(self.world(tip))
+            env.extend(draw.polyline_pairs(tips))
+        draw.lines(teeth, draw.COMB, 1.0)
+        draw.lines(env, draw.COMB_ENV, 1.5)
+
     def draw_preview(self):
+        if self.tool in SPLINE_TOOLS and self.stage:
+            pts = [self.sk.points[p] for p in self.stage] + [self.cursor]
+            if len(pts) >= 2:
+                from ..core import nurbs
+                c = nurbs.make_curve(SPLINE_TOOLS[self.tool], pts)
+                draw.lines(draw.polyline_pairs([self.world(q) for q in c.sample(120)]),
+                           draw.PREVIEW, 2.0)
+                if self.tool == "SPLINE":
+                    draw.lines(draw.polyline_pairs([self.world(q) for q in pts]), draw.HULL, 1.0)
+            draw.points([self.world(q) for q in pts[:-1]], draw.SEL, 7)
+            return
         if not self.stage or self.tool not in ("LINE", "CIRCLE", "ARC"):
             return
         c = self.sk.points[self.stage[0]]

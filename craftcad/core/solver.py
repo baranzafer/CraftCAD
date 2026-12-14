@@ -204,10 +204,22 @@ def try_add(sketch, ctype, refs, value=None, **extra):
     msg = C.check_refs(sketch, ctype, refs)
     if msg:
         return AddResult("invalid", msg)
+    backup = sketch.copy()
+    result = _try_add(sketch, ctype, refs, value, extra)
+    if not result.ok:
+        _restore(sketch, backup)
+    return result
+
+
+def _try_add(sketch, ctype, refs, value, extra):
     con = {"type": ctype, "refs": list(refs)}
     if value is not None:
         con["value"] = value
     con.update(extra)
+    if ctype == "curvature":            # G2 teğetliği içerir: aynı çiftin Teğet kısıtının yerini alır
+        for cid, c in list(sketch.constraints.items()):
+            if c["type"] == "tangent" and set(c["refs"]) == set(refs):
+                del sketch.constraints[cid]
 
     base = System(sketch)
     x = base.layout.pack(sketch)
@@ -223,11 +235,9 @@ def try_add(sketch, ctype, refs, value=None, **extra):
             return AddResult("redundant", f"{name} gereksiz: taslak bunu zaten belirliyor")
         return AddResult("conflict", f"{name} çelişiyor: mevcut kısıtlarla sağlanamaz")
 
-    backup = sketch.copy()
     cid = sketch.add_constraint(ctype, refs, value, **extra)
     result = solve(sketch)
     if not result.ok:
-        _restore(sketch, backup)
         return AddResult("conflict", f"{name} çözülemedi (artık {result.residual:.3g} mm)")
     return AddResult("ok", "", cid)
 

@@ -8,6 +8,8 @@ Bütün uzunluklar mm, açılar radyan. Bir taslak, bir düzlemdeki 2B geometrid
     line   {"type": "line", "p": [a, b]}
     arc    {"type": "arc", "c": merkez, "p": [baş, son]}   baş → son, saat yönünün tersine
     circle {"type": "circle", "c": merkez, "r": yarıçap}
+    spline {"type": "spline", "p": [kontrol noktaları], "degree": 3}   (CV spline)
+    fitspline {"type": "fitspline", "p": [geçiş noktaları]}        (noktalardan geçen)
   Her öğenin `"cons"` (yardımcı geometri) bayrağı vardır.
 - **Kısıt (constraint):** {"type": ..., "refs": [...], "value": ...}. Türler `constraints.py`'de.
 
@@ -88,6 +90,14 @@ class Sketch:
         self.entities[i] = {"type": "circle", "c": c, "r": float(r), "cons": bool(cons)}
         return i
 
+    def add_spline(self, pts, kind="spline", degree=3, cons=False):
+        i = self._new_id()
+        e = {"type": kind, "p": list(pts), "cons": bool(cons)}
+        if kind == "spline":
+            e["degree"] = int(degree)
+        self.entities[i] = e
+        return i
+
     def add_constraint(self, ctype, refs, value=None, **extra):
         i = self._new_id()
         con = {"type": ctype, "refs": list(refs)}
@@ -107,8 +117,14 @@ class Sketch:
         return pts
 
     def end_points(self, eid):
-        """Öğenin uç düğümleri (merkez hariç)."""
-        return list(self.entities[eid].get("p", []))
+        """Öğenin uç düğümleri (merkez ve spline'ın ara noktaları hariç)."""
+        p = self.entities[eid].get("p", [])
+        return [p[0], p[-1]] if len(p) > 2 else list(p)
+
+    def shared_end(self, a, b):
+        """İki öğenin ortak uç düğümü (yoksa None)."""
+        common = [p for p in self.end_points(a) if p in self.end_points(b)]
+        return common[0] if common else None
 
     def users_of_point(self, pid):
         return [eid for eid in self.entities if pid in self.entity_points(eid)]

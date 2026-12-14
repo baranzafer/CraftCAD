@@ -8,6 +8,11 @@ Kısıt sözlüğü: {"type": tür, "refs": [kimlikler], "value": sayı (ölçü
 
 import math
 
+from . import nurbs
+
+SPLINES = ("spline", "fitspline")
+G2_SCALE = 100.0    # eğrilik farkı (1/mm) artığını mm ölçeğine yaklaştırır
+
 # tür -> (Türkçe ad, beklenen başvurular, değer alır mı)
 #   başvuru kodları: "P" düğüm, "L" çizgi, "C" yay ya da daire, "E" herhangi bir öğe
 TYPES = {
@@ -17,6 +22,7 @@ TYPES = {
     "perpendicular": ("Dik", "LL", False),
     "equal":         ("Eşit", "EE", False),
     "tangent":       ("Teğet", "EE", False),
+    "curvature":     ("Pürüzsüz (G2)", "EE", False),
     "point_on":      ("Üzerinde", "PE", False),
     "midpoint":      ("Orta nokta", "PL", False),
     "fix":           ("Sabit", "P", True),
@@ -62,6 +68,58 @@ class View:
         a, b = self.sk.entities[eid]["p"]
         return self.p(a), self.p(b)
 
+    def curve(self, eid):
+        e = self.sk.entities[eid]
+        return nurbs.make_curve(e["type"], [self.p(q) for q in e["p"]], e.get("degree", 3))
+
+
+def end_derivs(v, eid, pid):
+    """Öğenin `pid` ucundaki 1. ve 2. türevi, parametre uçtan **içeri** doğru ilerlerken."""
+    e = v.sk.entities[eid]
+    at_start = e["p"][0] == pid
+    t = e["type"]
+    if t == "line":
+        (ax, ay), (bx, by) = v.line(eid)
+        d1 = (bx - ax, by - ay) if at_start else (ax - bx, ay - by)
+        return d1, (0.0, 0.0)
+    if t == "arc":
+        cx, cy = v.center(eid)
+        r = v.r(eid)
+        sx, sy = v.p(e["p"][0])
+        ex, ey = v.p(e["p"][1])
+        th = math.atan2((sy if at_start else ey) - cy, (sx if at_start else ex) - cx)
+        d1 = (-r * math.sin(th), r * math.cos(th))
+        d2 = (-r * math.cos(th), -r * math.sin(th))
+        return (d1 if at_start else (-d1[0], -d1[1])), d2
+    c = v.curve(eid)
+    _, d1, d2 = c.ders(0.0 if at_start else 1.0, 2)
+    return (d1 if at_start else (-d1[0], -d1[1])), d2
+
+
+def _unit(d):
+    n = math.hypot(*d)
+    return (d[0] / n, d[1] / n) if n > 1e-12 else (0.0, 0.0)
+
+
+def _kappa(d1, d2):
+    s = math.hypot(*d1)
+    return 0.0 if s < 1e-12 else (d1[0] * d2[1] - d1[1] * d2[0]) / s ** 3
+
+
+def junction(v, a, b, pid, g2):
+    """Ortak uçta teğetlik (ve G2'de eğrilik eşitliği) artıkları.
+
+    İki öğe de uçtan içeri doğru parametrelendiğinde pürüzsüz geçişte teğetler zıt yönlüdür,
+    işaretli eğrilikler de zıt işaretlidir (eğrilik vektörü aynıdır): kA + kB = 0.
+    """
+    a1, a2 = end_derivs(v, a, pid)
+    b1, b2 = end_derivs(v, b, pid)
+    ua, ub = _unit(a1), _unit(b1)
+    rows = [ua[0] * ub[1] - ua[1] * ub[0]]
+    if g2:
+        rows.append(G2_SCALE * (_kappa(a1, a2) + _kappa(b1, b2)))
+    return rows
+
 
 def _len(dx, dy):
     return math.hypot(dx, dy)
@@ -106,8 +164,15 @@ def residual(v, con):
             return [_len(*_dir(v, a)) - _len(*_dir(v, b))]
         return [v.r(a) - v.r(b)]
 
+    if t == "curvature":
+        a, b = refs
+        return junction(v, a, b, sk.shared_end(a, b), True)
+
     if t == "tangent":
         a, b = refs
+        joint = sk.shared_end(a, b)
+        if joint is not None:
+            return junction(v, a, b, joint, False)
         ta, tb = sk.entities[a]["type"], sk.entities[b]["type"]
         if ta == "line" or tb == "line":
             ln, cr = (a, b) if ta == "line" else (b, a)
@@ -130,6 +195,10 @@ def residual(v, con):
             (ax, ay), (bx, by) = v.line(eid)
             dx, dy = bx - ax, by - ay
             return [(dx * (py - ay) - dy * (px - ax)) / max(_len(dx, dy), 1e-12)]
+        if e["type"] in SPLINES:                     # işaretli uzaklık, en yakın noktada
+            c = v.curve(eid)
+            q, d1 = c.ders(c.closest((px, py)), 1)
+            return [(d1[0] * (py - q[1]) - d1[1] * (px - q[0])) / max(_len(*d1), 1e-12)]
         cx, cy = v.center(eid)
         return [_len(px - cx, py - cy) - v.r(eid)]
 
@@ -203,14 +272,28 @@ def check_refs(sketch, ctype, refs):
         if code == "C" and et not in ("arc", "circle"):
             return f"{label(ctype)} yalnızca yay ve dairelerle çalışır"
     if ctype == "equal":
-        kinds = {("line" if sketch.entities[r]["type"] == "line" else "round") for r in refs}
-        if len(kinds) != 1:
+        kinds = {sketch.entities[r]["type"] for r in refs}
+        kinds = {"round" if k in ("arc", "circle") else k for k in kinds}
+        if len(kinds) != 1 or kinds & set(SPLINES):
             return "Eşit: iki çizgi ya da iki yay / daire seçin"
-    if ctype == "tangent":
+    if ctype in ("tangent", "curvature") and refs[0] != refs[1]:
         kinds = [sketch.entities[r]["type"] for r in refs]
-        if kinds.count("line") == 2:
-            return "Teğet: en az biri yay ya da daire olmalı"
-    if ctype in ("parallel", "perpendicular", "equal", "tangent") and refs[0] == refs[1]:
+        joint = sketch.shared_end(*refs)
+        if ctype == "curvature" and joint is None:
+            return "Pürüzsüz (G2): iki öğe ortak bir uçta birleşmeli"
+        if ctype == "tangent" and joint is None:
+            if kinds.count("line") == 2:
+                return "Teğet: iki çizgi ancak ortak uçta teğet olabilir"
+            if set(kinds) & set(SPLINES):
+                return "Teğet: spline ancak ortak bir uçta teğet olabilir"
+        if kinds.count("circle") and joint is None and ctype == "curvature":
+            return "Pürüzsüz (G2): daire uç noktası olmayan bir öğedir"
+        if ctype == "tangent" and joint is not None and kinds.count("line") == 2:
+            return "Teğet: aynı uçtaki iki çizgi için Paralel (doğrusal) kullanın"
+        if ctype == "curvature" and kinds.count("line") == 2:
+            return "Pürüzsüz (G2): iki çizgi arasında eğrilik yoktur"
+    if ctype in ("parallel", "perpendicular", "equal", "tangent", "curvature") \
+            and refs[0] == refs[1]:
         return f"{label(ctype)}: iki farklı öğe seçin"
     if ctype in ("distance", "hdistance", "vdistance") and refs[0] == refs[1]:
         return f"{label(ctype)}: iki farklı düğüm seçin"
