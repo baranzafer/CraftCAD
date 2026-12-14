@@ -1,5 +1,25 @@
 # Değişiklikler
 
+## 0.2.0 — Eğri seçerek yüzey, zebra / eğrilik analizi, kenar sürekliliği
+
+- **Eğri Seçerek Yüzey** (Yüzey paneli): bitmiş taslakların eğrilerine tıklayarak ağ seçilir.
+  Tık, G1 / G2 ile bağlı bütün parçalarıyla bir ağ eğrisini seçer ya da bırakır. Her tıkta ağ
+  denetlenir; durum ekranın altında yazar ("Ağ geçerli: Gordon 3 × 3 … Enter: yüzeyi kur" ya da
+  hatanın kendisi), hata yerleri kırmızı. Aynı eğri birden çok yamada kullanılabilir: komşu
+  yamalar ortak kenarı böyle paylaşır. Yüzey seçilen eğrileri hatırlar; kaynak değişince yalnız
+  onlarla yeniden kurulur.
+- Yeni ağ kuralı N14: bir ağ eğrisinin (G1 / G2 zincirinin) yalnızca bir parçası seçilemez.
+- **Analiz** (Yüzey paneli: Yok / Zebra / Gauss / Ortalama): bütün CraftCAD yüzeylerinin üstüne
+  çizilir, her görünüm modunda çalışır.
+  - Zebra: her pikselde yansıma vektöründen; şerit sıklığı ayarlanır. Kırık şerit G0, köşeli
+    şerit G1, düzgün akan şerit G2 kenarı demektir.
+  - Gauss (K) ve ortalama (H) eğrilik: kesin B-spline türevlerinden; mavi (−) · beyaz · kırmızı
+    (+); ölçek panelde yazar.
+- **Kenar sürekliliği:** iki yama aynı ağ eğrisini kenar olarak paylaşıyorsa (topolojik eşleşme)
+  ortak kenar ölçülür: konum boşluğu (G0, 0,001 mm), normal açısı (G1, 0,1°), kenara dik normal
+  eğrilik farkı (G2, %5). Panelde etkin yamanın komşuları değerleriyle listelenir; analiz açıkken
+  ortak kenar renklidir (yeşil G2, sarı G1, kırmızı G0, mor açık).
+
 ## 0.1.0 — Tel kafes ağından yüzey (Coons / Gordon)
 
 - **Ağ denetleyici** (`core/network.py`): seçili bitmiş taslakların yardımcı olmayan eğrileri bir

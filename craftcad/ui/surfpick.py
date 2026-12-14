@@ -1,0 +1,175 @@
+"""Eğri seçerek yüzey: bitmiş taslakların eğrilerine tıklayarak ağ kurulur.
+
+Tık bir ağ eğrisini (G1 / G2 ile bağlı bütün parçalarıyla) seçer ya da bırakır. Her seçimde ağ
+denetlenir; durum ekranın altında yazar, hata yerleri kırmızı gösterilir. Enter yüzeyi kurar.
+Aynı eğri birden çok yamanın ağında kullanılabilir: komşu yamalar ortak kenarı böyle paylaşır.
+"""
+
+import bpy
+import numpy as np
+
+from ..core import network
+from . import draw, store
+from . import surface as surf
+
+PICK_PX = 14        # piksel: eğri yakalama mesafesi
+SEL = (1.00, 0.55, 0.10, 1.0)
+ACTIVE = None       # çalışan seçim oturumu (test için de erişilir)
+
+
+class CRAFTCAD_OT_surface_pick(bpy.types.Operator):
+    bl_idname = "craftcad.surface_pick"
+    bl_label = "Eğri Seçerek Yüzey"
+    bl_description = ("Bitmiş taslakların eğrilerine tıklayarak ağı seçer (canlı ağ denetimiyle); "
+                      "Enter yüzeyi kurar")
+    bl_options = {"REGISTER", "UNDO"}
+
+    @classmethod
+    def poll(cls, context):
+        return context.area is not None and context.area.type == "VIEW_3D" and draw.EDIT is None
+
+    def invoke(self, context, event):
+        k = store.mm_per_bu(context)
+        self.curves = {}                        # (taslak, öğe) -> dünya noktaları (Blender birimi)
+        self.sketches = {}
+        for obj in context.scene.objects:
+            if not store.is_sketch(obj) or not obj.visible_get():
+                continue
+            sk = store.load(obj)
+            if not sk.finished:
+                continue
+            self.sketches[obj.name] = sk
+            fr = store.frame(obj)
+            for eid, e in sk.entities.items():
+                if e.get("cons"):
+                    continue
+                pts = draw.entity_pts(sk, eid, 64)
+                self.curves[(obj.name, eid)] = np.array(
+                    [tuple(store.to_world(obj, p, k, fr)) for p in pts])
+        if not self.curves:
+            self.report({"ERROR"}, "Bitmiş taslakta eğri yok")
+            return {"CANCELLED"}
+        self.sel = set()
+        self.hover = None
+        self.result = None
+        self.status = "Ağın eğrilerine tıklayın"
+        self.err = False
+        surf.LAST["issues"], surf.LAST["msgs"] = [], []
+        args = ()
+        self._hv = bpy.types.SpaceView3D.draw_handler_add(self.draw_view, args, "WINDOW",
+                                                          "POST_VIEW")
+        self._hp = bpy.types.SpaceView3D.draw_handler_add(self.draw_pixel, args, "WINDOW",
+                                                          "POST_PIXEL")
+        context.window_manager.modal_handler_add(self)
+        context.area.tag_redraw()
+        global ACTIVE
+        ACTIVE = self
+        return {"RUNNING_MODAL"}
+
+    # ------------------------------------------------------------------ olaylar
+    def modal(self, context, event):
+        if context.area:
+            context.area.tag_redraw()
+        if event.type == "MOUSEMOVE":
+            self.hover = self.pick(context, event.mouse_region_x, event.mouse_region_y)
+            return {"RUNNING_MODAL"}
+        if event.value != "PRESS":
+            return {"PASS_THROUGH"} if event.type.startswith(("MIDDLE", "WHEEL")) \
+                else {"RUNNING_MODAL"}
+        if event.type == "LEFTMOUSE":
+            if self.hover is not None:
+                self.toggle(self.hover)
+            return {"RUNNING_MODAL"}
+        if event.type in ("RET", "NUMPAD_ENTER"):
+            if self.result is None or not self.result.ok:
+                self.status, self.err = "Ağ geçerli değil: " + self.status, True
+                return {"RUNNING_MODAL"}
+            names = sorted({n for n, _ in self.sel})
+            surf.new_surface(context, names, self.result, sorted(self.sel))
+            self.report({"INFO"}, self.status)
+            return self.end(context, {"FINISHED"})
+        if event.type in ("ESC", "RIGHTMOUSE"):
+            surf.LAST["issues"], surf.LAST["msgs"] = [], []
+            return self.end(context, {"CANCELLED"})
+        if event.type.startswith(("MIDDLE", "WHEEL", "NUMPAD", "NDOF")) or event.type in (
+                "TRACKPADPAN", "TRACKPADZOOM"):
+            return {"PASS_THROUGH"}
+        return {"RUNNING_MODAL"}
+
+    def end(self, context, ret):
+        global ACTIVE
+        ACTIVE = None
+        bpy.types.SpaceView3D.draw_handler_remove(self._hv, "WINDOW")
+        bpy.types.SpaceView3D.draw_handler_remove(self._hp, "WINDOW")
+        if context.area:
+            context.area.tag_redraw()
+        return ret
+
+    def pick(self, context, mx, my):
+        region, rv3d = context.region, context.region_data
+        if rv3d is None:
+            return None
+        M = np.array(rv3d.perspective_matrix, dtype=float)
+        best, bd = None, PICK_PX
+        for key, pts in self.curves.items():
+            h = np.c_[pts, np.ones(len(pts))] @ M.T
+            if np.any(h[:, 3] <= 1e-9):
+                continue
+            xy = np.c_[(h[:, 0] / h[:, 3] + 1) * region.width / 2,
+                       (h[:, 1] / h[:, 3] + 1) * region.height / 2]
+            a, b = xy[:-1], xy[1:]
+            d = b - a
+            t = np.clip(np.sum((np.array([mx, my]) - a) * d, 1) / np.maximum(
+                np.sum(d * d, 1), 1e-12), 0, 1)
+            dist = np.min(np.linalg.norm(a + d * t[:, None] - np.array([mx, my]), axis=1))
+            if dist < bd:
+                best, bd = key, dist
+        return best
+
+    def toggle(self, key):
+        name, eid = key
+        chain = {(name, e) for e in network.chain_keys(self.sketches[name], eid)}
+        if key in self.sel:
+            self.sel -= chain
+        else:
+            self.sel |= chain
+        self.validate()
+
+    def validate(self):
+        self.result = None
+        if not self.sel:
+            self.status, self.err = "Ağın eğrilerine tıklayın", False
+            surf.LAST["issues"] = []
+            return
+        names = sorted({n for n, _ in self.sel})
+        res, issues, msgs = surf.build(names, sorted(self.sel))
+        surf.LAST["issues"], surf.LAST["msgs"] = issues, msgs
+        self.result = res
+        if res is not None and res.ok:
+            r = res.report
+            self.status = (f"Ağ geçerli: {r['kind']} {r['network']} · sapma "
+                           f"{r['deviation']:.2g} mm — Enter: yüzeyi kur")
+            self.err = False
+        else:
+            self.status, self.err = (msgs[0] if msgs else "Ağ geçerli değil"), True
+
+    # ------------------------------------------------------------------ çizim
+    def draw_view(self):
+        import gpu
+        gpu.state.blend_set("ALPHA")
+        sel = []
+        for key in self.sel:
+            sel.extend(draw.polyline_pairs([tuple(p) for p in self.curves[key]]))
+        draw.lines(sel, SEL, 3.5)
+        if self.hover is not None:
+            draw.lines(draw.polyline_pairs([tuple(p) for p in self.curves[self.hover]]),
+                       draw.HOVER, 4.5)
+        gpu.state.blend_set("NONE")
+
+    def draw_pixel(self):
+        draw.text(80, 96, f"Eğri seçerek yüzey · {len(self.sel)} öğe seçili", draw.LABEL, 14)
+        draw.text(80, 72, self.status, draw.ERROR if self.err else draw.FIXED, 13)
+        draw.text(80, 48, "Tık: eğri seç / bırak · Enter: yüzeyi kur · Esc: çık", draw.LABEL, 12)
+
+
+classes = (CRAFTCAD_OT_surface_pick,)

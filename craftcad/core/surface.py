@@ -241,6 +241,7 @@ class Result:
         self.report = report        # {ad: değer}
         self.ok = ok
         self.message = message
+        self.sides = {}             # kenar -> ağ eğrisinin öğeleri ["taslak:öğe", ...]
 
 
 def gordon(net):
@@ -298,8 +299,17 @@ def gordon(net):
         "reparam_c2": all(g.c2 for g in maps_u + maps_v),
     }
     if dev > LIMIT:
-        return Result(S, report, False, f"Yüzey ağ eğrilerine oturtulamadı: sapma {dev:.3g} mm "
-                                        f"(sınır {LIMIT} mm)")
-    if singular < 1e-6:
-        return Result(S, report, False, "Yüzeyde tekil nokta var (yüzey normali sıfır)")
-    return Result(S, report, True)
+        res = Result(S, report, False, f"Yüzey ağ eğrilerine oturtulamadı: sapma {dev:.3g} mm "
+                                       f"(sınır {LIMIT} mm)")
+    elif singular < 1e-6:
+        res = Result(S, report, False, "Yüzeyde tekil nokta var (yüzey normali sıfır)")
+    else:
+        res = Result(S, report, True)
+    # S(u, v): u eğrileri v = sabit kenarlarıdır, v eğrileri u = sabit kenarları
+    res.sides = {"v0": _keys(net.u[0]), "v1": _keys(net.u[-1]),
+                 "u0": _keys(net.v[0]), "u1": _keys(net.v[-1])}
+    return res
+
+
+def _keys(chain):
+    return sorted(p.name for p, _ in chain.parts)

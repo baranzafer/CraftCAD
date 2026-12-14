@@ -98,7 +98,9 @@ craftcad/
 | 0.0.2 | G2 (eğrilik) kısıtı; NURBS spline (geçiş noktalı + tutamaç, kontrol noktalı); eğrilik tarağı | Tarak SolidCraft'ınkiyle aynı |
 | 0.0.3 | 3B taslak; düzlem üstünde, delme, eksene paralel; düğüm sürekliliği | Örnek ağ hatasız |
 | **0.1.0** | Ağ denetleyici; Coons ve Gordon yüzeyi; süreklilik raporu | Alan ve kenar değerleri SolidCraft ile tolerans içinde |
-| 0.2.0 | Yamalar arası G1/G2; raylı loft; dikme ile katı; zebra | Zebra kırılmadan |
+| **0.2.0** | Eğri seçerek yüzey; zebra, Gauss / ortalama eğrilik; yamalar arası kenar sürekliliği ölçümü | Ortak kenarın G0 / G1 / G2'si sayıyla ve renkle |
+| 0.3.0 | Yamalar arası G1 / G2'yi kurma (komşu yamaya teğet / eğrilik koşullu Gordon) | Ortak kenar G2, zebra kırılmadan |
+| 0.4.0 | Dikme ile katı (kapalı kabuk); raylı loft | Hacim SolidCraft ile tolerans içinde |
 
 ## 6. Doğruluk hakemi: SolidCraft
 

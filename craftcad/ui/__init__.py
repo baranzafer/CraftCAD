@@ -4,7 +4,7 @@ import bpy
 
 from ..core import constraints as C
 from ..core import rules, solver
-from . import draw, edit, store, surface
+from . import draw, edit, store, surface, surfpick, surfview
 
 _report_cache = {}      # obje adı -> (rev, rapor)
 
@@ -186,16 +186,28 @@ classes = (
     CRAFTCAD_OT_finish,
     CRAFTCAD_PT_sketch,
     CRAFTCAD_PT_help,
-) + edit.classes + surface.classes
+) + edit.classes + surface.classes + surfpick.classes
 
 
 def register():
     for c in classes:
         bpy.utils.register_class(c)
+    bpy.types.Scene.craftcad_analysis = bpy.props.EnumProperty(
+        name="Analiz",
+        items=[("NONE", "Yok", "Analiz gösterilmez"),
+               ("ZEBRA", "Zebra", "Yansıma şeritleri: kırık şerit G0, köşeli şerit G1 kenarı"),
+               ("GAUSS", "Gauss", "Gauss eğriliği K (kesin türevlerden)"),
+               ("MEAN", "Ortalama", "Ortalama eğrilik H (kesin türevlerden)")],
+        default="NONE")
+    bpy.types.Scene.craftcad_zebra = bpy.props.FloatProperty(
+        name="Şerit sıklığı", default=12.0, min=2.0, max=80.0)
     draw.register()
 
 
 def unregister():
     draw.unregister()
+    surfview.clear()
+    del bpy.types.Scene.craftcad_analysis
+    del bpy.types.Scene.craftcad_zebra
     for c in reversed(classes):
         bpy.utils.unregister_class(c)

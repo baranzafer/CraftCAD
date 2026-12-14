@@ -12,7 +12,7 @@ import json
 import bpy
 import numpy as np
 
-from ..core import network
+from ..core import analysis, network
 from ..core import surface as S
 from ..core.model import Sketch
 from . import store
@@ -47,12 +47,14 @@ def sources(names):
     return out, missing
 
 
-def build(names):
-    """Ağ kapısı + Gordon. Dönüş: (core.surface.Result ya da None, [Issue], [mesaj])."""
+def build(names, curves=None):
+    """Ağ kapısı + Gordon. curves: [(taslak, öğe)] (None: taslakların bütün eğrileri).
+    Dönüş: (core.surface.Result ya da None, [Issue], [mesaj])."""
     srcs, missing = sources(names)
     if missing:
         return None, [], ["Kaynak taslak bulunamadı: " + ", ".join(missing)]
-    net, issues = network.check(srcs)
+    only = None if curves is None else {(n, int(e)) for n, e in curves}
+    net, issues = network.check(srcs, only)
     if net is None:
         return None, issues, [f"{i.code}: {i.message}" for i in issues]
     res = S.gordon(net)
@@ -85,11 +87,14 @@ def write_mesh(obj, surf):
     me.update()
 
 
-def store_result(obj, names, res, msgs):
+def store_result(obj, names, res, msgs, curves=None):
     d = data(obj)
     d["sources"] = list(names)
+    if curves is not None:
+        d["curves"] = [[n, int(e)] for n, e in curves]
     if res is not None and res.ok:
-        d.update(status="ok", messages=[], report=res.report, nurbs=res.surface.to_dict())
+        d.update(status="ok", messages=[], report=res.report, nurbs=res.surface.to_dict(),
+                 sides=res.sides)
         write_mesh(obj, res.surface)
     else:
         d.update(status="error", messages=msgs)
@@ -97,11 +102,11 @@ def store_result(obj, names, res, msgs):
     obj[store.REV] = int(obj.get(store.REV, 0)) + 1
 
 
-def new_surface(context, names, res):
+def new_surface(context, names, res, curves=None):
     me = bpy.data.meshes.new("Yüzey")
     obj = bpy.data.objects.new("Yüzey", me)
     context.collection.objects.link(obj)
-    store_result(obj, names, res, [])
+    store_result(obj, names, res, [], curves)
     for o in context.selected_objects:
         o.select_set(False)
     obj.select_set(True)
@@ -110,7 +115,8 @@ def new_surface(context, names, res):
 
 
 def rebuild(obj):
-    names = data(obj).get("sources", [])
+    d = data(obj)
+    names, curves = d.get("sources", []), d.get("curves")
     srcs, missing = sources(names)
     if missing:
         store_result(obj, names, None, ["Kaynak taslak bulunamadı: " + ", ".join(missing)])
@@ -119,7 +125,7 @@ def rebuild(obj):
     if unfinished:
         store_result(obj, names, None, ["Kaynak taslak bitmemiş: " + ", ".join(unfinished)])
         return False
-    res, _, msgs = build(names)
+    res, _, msgs = build(names, curves)
     store_result(obj, names, res, msgs)
     return bool(res is not None and res.ok)
 
@@ -216,6 +222,7 @@ class CRAFTCAD_PT_surface(bpy.types.Panel):
     def draw(self, context):
         lay = self.layout
         col = lay.column(align=True)
+        col.operator("craftcad.surface_pick", icon="RESTRICT_SELECT_OFF")
         col.operator("craftcad.surface_network", icon="SURFACE_NSURFACE")
         col.operator("craftcad.example_network", icon="MESH_GRID")
         if LAST["msgs"]:
@@ -223,6 +230,19 @@ class CRAFTCAD_PT_surface(bpy.types.Panel):
             box.label(text="Ağ denetimi", icon="ERROR")
             for m in LAST["msgs"][:8]:
                 box.label(text=m, icon="CANCEL")
+
+        from . import surfview
+        ab = lay.box()
+        ab.label(text="Analiz")
+        ab.row().prop(context.scene, "craftcad_analysis", expand=True)
+        mode = context.scene.craftcad_analysis
+        if mode == "ZEBRA":
+            ab.prop(context.scene, "craftcad_zebra")
+        elif mode in ("GAUSS", "MEAN") and surfview.LIMIT.get(mode):
+            unit = "1/mm²" if mode == "GAUSS" else "1/mm"
+            ab.label(text=f"Ölçek: ±{surfview.LIMIT[mode]:.3g} {unit} (mavi − · kırmızı +)")
+        if mode != "NONE":
+            ab.label(text="Ortak kenar: yeşil G2 · sarı G1 · kırmızı G0 · mor açık")
 
         obj = context.active_object
         if not is_surface(obj):
@@ -250,6 +270,14 @@ class CRAFTCAD_PT_surface(bpy.types.Panel):
             if not r.get("reparam_c2", True):
                 rb.label(text="Not: düzensiz kesişim aralıkları (C1 yeniden parametreleme)",
                          icon="INFO")
+        nb = surfview.neighbours(obj)
+        if nb:
+            kb = lay.box()
+            kb.label(text="Komşu yamalar (ortak kenar)")
+            for other, sa, sb, c in nb:
+                icon = "CHECKMARK" if c["level"] == 2 else ("INFO" if c["level"] == 1 else "ERROR")
+                kb.label(text=f"{other} ({sa} ↔ {sb})", icon=icon)
+                kb.label(text="   " + analysis.fmt_level(c))
 
 
 classes = (

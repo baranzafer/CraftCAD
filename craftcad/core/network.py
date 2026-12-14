@@ -164,8 +164,23 @@ class Network:
         return self.v[j].nodes[self.gids[i][j]]
 
 
-def check(sources):
-    """sources: [(ad, Sketch, 4x4 çerçeve)]. Dönüş: (Network ya da None, [Issue])."""
+def chain_keys(sketch, eid):
+    """`eid` öğesinin G1 / G2 birleşimlerle bağlı olduğu bütün öğeler (aynı ağ eğrisi)."""
+    out, todo = {eid}, [eid]
+    while todo:
+        a = todo.pop()
+        for c in sketch.constraints.values():
+            if c["type"] in JOIN and a in c["refs"] and len(c["refs"]) == 2:
+                b = c["refs"][1] if c["refs"][0] == a else c["refs"][0]
+                if b in sketch.entities and b not in out and sketch.shared_end(a, b) is not None:
+                    out.add(b)
+                    todo.append(b)
+    return out
+
+
+def check(sources, only=None):
+    """sources: [(ad, Sketch, 4x4 çerçeve)]; only: yalnızca bu (ad, öğe) eğrileri (None: hepsi).
+    Dönüş: (Network ya da None, [Issue])."""
     issues = []
     loose = []                                          # (ad, düğüm): bildirilmemiş birleşim
     for name, sk, _ in sources:
@@ -224,7 +239,7 @@ def check(sources):
     pieces = {}
     for name, sk, _ in sources:
         for eid, e in sk.entities.items():
-            if e.get("cons"):
+            if e.get("cons") or (only is not None and (name, eid) not in only):
                 continue
             if e["type"] == "circle":
                 issues.append(Issue("N3", "error", f"{name}: daire (kapalı eğri) ağda "
@@ -281,6 +296,12 @@ def check(sources):
             if c["type"] not in JOIN or len(c["refs"]) != 2:
                 continue
             a, b = ((name, r) for r in c["refs"])
+            if (a in pieces) != (b in pieces) and sk.shared_end(*c["refs"]) is not None                     and not any(sk.entities[r].get("cons") for r in c["refs"]):
+                pc = pieces.get(a) or pieces.get(b)
+                issues.append(Issue("N14", "error", f"{pc.name}: ağ eğrisinin yalnızca bir "
+                                    "parçası seçili (G1 / G2 ile devam ediyor)",
+                                    [pc.point(0.5)]))
+                continue
             if a not in pieces or b not in pieces:
                 continue
             j = sk.shared_end(*c["refs"])

@@ -126,7 +126,12 @@ def _draw_view():
             (ccoords if e.get("cons") else coords).extend(polyline_pairs(w, e.get("cons")))
         lines(coords, col, 1.5)
         lines(ccoords, CONS, 1.0)
-    from . import surface
+    from . import surface, surfview
+    try:
+        surfview.draw_view(ctx)
+    except Exception as exc:                    # çizim hatası görünümü kilitlemesin
+        print("CraftCAD analiz çizimi:", exc)
+    gpu.state.blend_set("ALPHA")
     marks = [tuple(c / k for c in p) for i in surface.LAST["issues"] for p in i.at]
     points(marks, ERROR, 12.0)
     if EDIT is not None:
