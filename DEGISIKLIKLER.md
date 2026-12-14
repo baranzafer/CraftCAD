@@ -1,5 +1,31 @@
 # Değişiklikler
 
+## 0.2.1 — CraftCAD arayüzü: SolidCraft düzeninde üst şerit
+
+- **CraftCAD çalışma alanı:** eklenti açılınca (ve CraftCAD taslağı olan bir dosya açılınca)
+  kurulur ve etkinleşir. Öbür çalışma alanlarına dokunulmaz; Blender'ın genel teması
+  değiştirilmez. N panelindeki **CraftCAD Arayüzü** düğmesi de oraya götürür.
+- **Üst şerit** (SolidCraft düzeni): üstte TASLAK / YÜZEY / İNCELE sekmeleri, altında etkin
+  sekmenin grupları (OLUŞTUR, DEĞİŞTİR, KISITLA, İNCELE; AĞ, YÜZEY; YÜZEY KALİTESİ). Taslak
+  açıkken **TASLAĞI BİTİR** (Bitir / Kapat) sağda sabit durur. Şerit Blender'ın kendi
+  düğmeleriyle çizilir: şeride ya da N paneline yapılan tık çizime hiç geçmez.
+- **Seçili araç her zaman görünür:** etkin aracın düğmesi basılı kalır; görünümün sol altında
+  "Araç: Çizgi" ve **bir sonraki tıklamanın ne yapacağı** yazar ("Tık: çizginin başlangıç
+  noktası" → "Tık: bitiş noktası …").
+- Yeni taslak **Seç** aracıyla açılır: görünümü çevirirken yanlışlıkla çizgi başlamaz. Çizim,
+  araç şeritten ya da kısayolla seçilince başlar.
+- **Hata düzeltmesi:** bir taslak bitip yenisi açılınca paneldeki düğmeler kayboluyor, durum
+  "Düzenleniyor"da kalıyordu. Artık her durum değişikliğinde bütün arayüz yenilenir; düzenleme
+  sürerken de panelde ve şeritte Bitir / Kapat vardır. Bitir her yerde aynı kural denetiminden
+  geçer: hata varsa taslak açık kalır, hatalar kırmızı gösterilir.
+- Şeritteki **Sil** yalnızca seçili öğeyi siler (imlecin altındakini değil).
+- Renkler SolidCraft'ın koyu tema belirteçleri (MIT / Apache-2.0): serbest öğe mavi, tam kısıtlı
+  yeşil, yardımcı turuncu, seçili mavi, imleç altı turuncu, ölçüler lavanta; CraftCAD
+  görünümünün arka planı SolidCraft koyu görünüm rengi.
+- **İkonlar CraftCAD'in kendi çizimleri**, SolidCraft'ın ikon renk rampalarıyla
+  (`devkit/tools/make_icons.py` üretir). SolidCraft'ın ikon çizimleri marka lisansıyla
+  korunduğu için (başka programda kullanım yazılı izin ister) kopyalanmadı.
+
 ## 0.2.0 — Eğri seçerek yüzey, zebra / eğrilik analizi, kenar sürekliliği
 
 - **Eğri Seçerek Yüzey** (Yüzey paneli): bitmiş taslakların eğrilerine tıklayarak ağ seçilir.

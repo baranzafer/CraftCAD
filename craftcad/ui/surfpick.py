@@ -13,7 +13,7 @@ from . import draw, store
 from . import surface as surf
 
 PICK_PX = 14        # piksel: eğri yakalama mesafesi
-SEL = (1.00, 0.55, 0.10, 1.0)
+SEL = draw.SEL
 ACTIVE = None       # çalışan seçim oturumu (test için de erişilir)
 
 
@@ -30,6 +30,7 @@ class CRAFTCAD_OT_surface_pick(bpy.types.Operator):
 
     def invoke(self, context, event):
         k = store.mm_per_bu(context)
+        self.area = context.area
         self.curves = {}                        # (taslak, öğe) -> dünya noktaları (Blender birimi)
         self.sketches = {}
         for obj in context.scene.objects:
@@ -70,6 +71,9 @@ class CRAFTCAD_OT_surface_pick(bpy.types.Operator):
     def modal(self, context, event):
         if context.area:
             context.area.tag_redraw()
+        if event.type in ("LEFTMOUSE", "RIGHTMOUSE", "MOUSEMOVE") and \
+                draw.over_ui(self.area, event):
+            return {"PASS_THROUGH"}                 # şerit ve panel tıkları onlara gider
         if event.type == "MOUSEMOVE":
             self.hover = self.pick(context, event.mouse_region_x, event.mouse_region_y)
             return {"RUNNING_MODAL"}

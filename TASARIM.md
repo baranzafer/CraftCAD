@@ -99,6 +99,7 @@ craftcad/
 | 0.0.3 | 3B taslak; düzlem üstünde, delme, eksene paralel; düğüm sürekliliği | Örnek ağ hatasız |
 | **0.1.0** | Ağ denetleyici; Coons ve Gordon yüzeyi; süreklilik raporu | Alan ve kenar değerleri SolidCraft ile tolerans içinde |
 | **0.2.0** | Eğri seçerek yüzey; zebra, Gauss / ortalama eğrilik; yamalar arası kenar sürekliliği ölçümü | Ortak kenarın G0 / G1 / G2'si sayıyla ve renkle |
+| **0.2.1** | CraftCAD çalışma alanı; SolidCraft düzeninde üst şerit; görünür araç durumu ve sonraki tık ipucu | Hangi aracın seçili olduğu ve sonraki tıkın ne yapacağı her an görünür; şerit tıkı çizime geçmez |
 | 0.3.0 | Yamalar arası G1 / G2'yi kurma (komşu yamaya teğet / eğrilik koşullu Gordon) | Ortak kenar G2, zebra kırılmadan |
 | 0.4.0 | Dikme ile katı (kapalı kabuk); raylı loft | Hacim SolidCraft ile tolerans içinde |
 
@@ -111,6 +112,12 @@ davranışı** referans alınır.
 ## 7. Çalışma kuralları
 
 - Arayüz metinleri ve kullanıcıyla konuşma **Türkçe**.
+- **Değişiklik kuralı (kalıcı):** istenen her değişiklik, temel ilkeyle (kesin ve tamamen
+  hesaplanabilir çizgilerden kusursuz yüzey) çelişiyor ya da onu zayıflatıyorsa önce riskleri
+  (sezgi + SolidCraft / Inventor iş akışı) kullanıcıya bildirilir; karar ondan sonra uygulanır.
+- Arayüz SolidCraft düzenindedir: CraftCAD çalışma alanı, üst şerit (sekme → grup → araç),
+  bitirme grubu sağda. Şerit Blender düğmeleriyle çizilir; tık çizime geçmez. Renkler SolidCraft
+  koyu tema belirteçleri; ikonlar kendi çizimimiz.
 - Davranışlar Inventor / SolidWorks gibi sezgisel. Blender eksen renkleri (X kırmızı, Y yeşil,
   Z mavi). Kısayollar Blender'ınkilerle çakışmaz.
 - Her sürüm: manifestte sürüm artar, `DEGISIKLIKLER.md` güncellenir, `dist/` zip'i yenilenir,

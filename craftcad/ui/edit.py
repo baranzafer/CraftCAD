@@ -108,7 +108,11 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
         self.history = [self.sk.to_json()]
         self.redo = []
         self.rev = self.obj.get(store.REV, 0)
-        self.tool = "LINE" if not self.sk.entities else "SELECT"
+        self.tool = "SELECT"                            # çizim ancak araç seçilince başlar
+        self.window = context.window
+        self.exit_req = None                            # şeritten Bitir / Kapat isteği
+        self._timer = None
+        self.title = ""
         self.wp_axis = 2                                # 3B çalışma düzleminin normali (0 X, 1 Y, 2 Z)
         self.wp_origin = (0.0, 0.0, 0.0)
         self.reset_stage()
@@ -125,8 +129,12 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
         if self.align_view and not self.dim3:          # 3B taslakta kullanıcının görünümü kalır
             self.align()
         draw.EDIT = self
-        context.window_manager.modal_handler_add(self)
+        wm = context.window_manager
+        if hasattr(wm, "craftcad_tab"):
+            wm.craftcad_tab = "SKETCH"
+        wm.modal_handler_add(self)
         self.status(context)
+        draw.redraw_all()
         return {"RUNNING_MODAL"}
 
     def reset_stage(self):
@@ -151,11 +159,66 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
             self.sk.finished = True
         self.save()
         draw.EDIT = None
+        if self._timer is not None:
+            context.window_manager.event_timer_remove(self._timer)
+            self._timer = None
         context.workspace.status_text_set(None)
-        if self.area:
-            self.area.header_text_set(None)
-            self.area.tag_redraw()
+        draw.redraw_all()
         bpy.ops.ed.undo_push(message="CraftCAD taslak")
+
+    # ------------------------------------------------------------------ şerit
+    def set_tool(self, name):
+        """Aracı değiştirir (kısayol ya da şerit düğmesi); yarım kalan işlem iptal edilir."""
+        if name in ONLY_2D and self.dim3 or name in ONLY_3D and not self.dim3:
+            return False
+        self.reset_stage()
+        self.tool = name
+        self.say("")
+        draw.redraw_all()
+        return True
+
+    def request_exit(self, context, done):
+        """Şeritten Bitir (done=True) ya da Kapat: modal bir sonraki olayda çıkar."""
+        self.exit_req = done
+        if self._timer is None:
+            self._timer = context.window_manager.event_timer_add(0.01, window=self.window)
+
+    def delete_selected(self):
+        """Şeritteki Sil: yalnızca seçili öğeyi siler (imleç altındakini değil)."""
+        if not self.selection:
+            self.say("Önce silinecek öğeyi Seç aracıyla seçin", True)
+            return False
+        self.hover = None
+        return self.delete()
+
+    def hint(self):
+        """Bir sonraki tıklamanın ne yapacağı."""
+        t, n = self.tool, len(self.stage)
+        if t == "SELECT":
+            return "Tık: öğe / düğüm seç (Shift: ekle) · düğümü sürükle"
+        if t == "LINE":
+            return "Tık: çizginin başlangıç noktası" if not n else \
+                "Tık: bitiş noktası (uzunluk yazıp Enter da olur)"
+        if t == "CIRCLE":
+            return "Tık: dairenin merkezi" if not n else "Tık: çap noktası (çap yazıp Enter)"
+        if t == "ARC":
+            return ("Tık: yayın merkezi", "Tık: yayın başlangıcı (yarıçap yazıp Enter)",
+                    "Fareyi yay yönünde gezdirin · Tık: yayın sonu")[min(n, 2)]
+        if t == "SPLINE":
+            return "Tık: kontrol noktası ekle" if not n else \
+                "Tık: kontrol noktası ekle · Enter / sağ tık: spline'ı bitir"
+        if t == "FITSPLINE":
+            return "Tık: eğrinin geçeceği nokta" if not n else \
+                "Tık: geçeceği nokta ekle · Enter / sağ tık: spline'ı bitir"
+        if t == "DIM":
+            return "Tık: ölçülecek öğe ya da ilk düğüm" if not n else "Tık: ikinci düğüm"
+        if t == "CONS":
+            return "Tık: yardımcı / normal geometri arasında çevrilecek öğe"
+        code = self.next_code()
+        if code is not None:
+            return {"P": "Tık: bir düğüm seçin", "L": "Tık: bir çizgi seçin",
+                    "E": "Tık: bir eğri seçin"}[code]
+        return ""
 
     # ------------------------------------------------------------------ yardımcılar
     @property
@@ -261,8 +324,7 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
             text += f" · {self.msg}"
         if self.dim3:
             text += f" · çalışma düzlemi {PLANE_NAMES[self.wp_axis]}"
-        if self.area:
-            self.area.header_text_set(text)
+        self.title = text
         if self.dim3:
             keys = ("W Seç · L Çizgi · S CV spline · I Geçen spline · Shift+X/Y/Z Çalışma düzlemi · "
                     "x;y;z yaz: koordinat · D Ölçü · H Eksene paralel · Q Düzlem üstünde · "
@@ -417,12 +479,28 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
         if self.obj.get(store.REV, 0) != self.rev:        # panelden değişiklik
             self.load_state(self.obj[store.KEY])
             self.history.append(self.sk.to_json())
+        if self.exit_req is not None:
+            done, self.exit_req = self.exit_req, None
+            if self._timer is not None:
+                context.window_manager.event_timer_remove(self._timer)
+                self._timer = None
+            if done:
+                if self.handle_finish() != "EXIT_DONE":
+                    self.status(context)
+                    self.area.tag_redraw()
+                    return {"RUNNING_MODAL"}
+                self.finish(context, True)
+                self.report({"INFO"}, f"Taslak bitti (DOF {self.an.dof})")
+            else:
+                self.finish(context, False)
+            return {"FINISHED"}
         if event.type in PASS or event.type.startswith("NDOF") or (
                 event.type.startswith("NUMPAD_") and event.type != "NUMPAD_ENTER"
                 and not self.typed):
             return {"PASS_THROUGH"}
         mx, my = event.mouse_region_x, event.mouse_region_y
-        inside = 0 <= mx < self.region.width and 0 <= my < self.region.height
+        inside = 0 <= mx < self.region.width and 0 <= my < self.region.height \
+            and not draw.over_ui(self.area, event)
         if event.type in ("LEFTMOUSE", "RIGHTMOUSE", "MOUSEMOVE") and not inside \
                 and self.drag_pid is None:
             return {"PASS_THROUGH"}
@@ -500,13 +578,7 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
                 return self.apply_typed()
             if self.tool in SPLINE_TOOLS and self.stage:
                 return self.finish_spline()
-            rep = rules.check(self.sk)
-            if not rep.can_finish:
-                self.refresh_report()
-                self.show_issues = True
-                self.say(f"Bitirilemez: {len(rep.errors)} kural hatası (kırmızı işaretli)", True)
-                return True
-            return "EXIT_DONE"
+            return self.handle_finish()
         if t == "Z" and event.ctrl:
             if event.shift:
                 if self.redo:
@@ -540,12 +612,20 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
         if shift_tool or key_tool:
             if self.typed:
                 return True
-            self.reset_stage()
-            self.tool = shift_tool or key_tool
-            self.say("")
+            self.set_tool(shift_tool or key_tool)
             self.update_cursor(mx, my)
             return True
         return False
+
+    def handle_finish(self):
+        """Kurallar geçerse "EXIT_DONE"; geçmezse hatalar gösterilir, taslak açık kalır."""
+        rep = rules.check(self.sk)
+        if not rep.can_finish:
+            self.refresh_report()
+            self.show_issues = True
+            self.say(f"Bitirilemez: {len(rep.errors)} kural hatası (kırmızı işaretli)", True)
+            return True
+        return "EXIT_DONE"
 
     def accepts_typing(self):
         if self.dim:
@@ -1101,7 +1181,7 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
             if s is None:
                 continue
             if con["type"] in C.DIMENSIONS:
-                draw.text(s.x + 6, s.y + 6, label, draw.LABEL, 13)
+                draw.text(s.x + 6, s.y + 6, label, draw.DIM, 13)
             else:
                 draw.text(s.x + 4, s.y - 14, label, draw.GLYPH, 11)
         if self.show_issues:
@@ -1118,15 +1198,18 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
             draw.text(mx + 16, my + 14, label, draw.GLYPH, 13)
         elif self.hover and self.hover[0] in ("XP", "XE"):
             draw.text(mx + 16, my + 14, "@ " + self.hover[1], draw.HOVER, 12)
-        x0, y = 80, 70                          # sol alt: Blender'ın kendi yazılarından uzak
+        x0, y = 80, 112                         # sol alt: Blender'ın kendi yazılarından uzak
         dof = self.an.dof
         head = "Tam kısıtlı" if dof == 0 and self.sk.entities else f"DOF {dof}"
-        draw.text(x0, y, f"{TOOLS[self.tool][0]}  ·  {head}", draw.LABEL, 14)
+        draw.text(x0, y, f"Taslak düzenleniyor: {self.obj.name}  ·  {head}", draw.FREE, 12)
+        draw.text(x0, y - 24, f"Araç: {TOOLS[self.tool][0]}", draw.HOVER, 16)
+        draw.text(x0, y - 46, self.hint(), draw.LABEL, 13)
         errs = self.report_.errors
         if errs:
-            draw.text(x0, y - 20, f"{len(errs)} kural hatası (Enter ile göster)", draw.ERROR, 12)
+            draw.text(x0, y - 68, f"{len(errs)} kural hatası (Bitir'de gösterilir)", draw.ERROR,
+                      12)
         if self.msg:
-            draw.text(x0, y - 40, self.msg, draw.ERROR if self.msg_err else draw.LABEL, 12)
+            draw.text(x0, y - 88, self.msg, draw.ERROR if self.msg_err else draw.LABEL, 12)
 
 
 def _seg_dist(px, py, a, b):

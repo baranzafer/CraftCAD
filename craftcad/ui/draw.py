@@ -1,9 +1,10 @@
 """GPU çizimi: taslak öğeleri (3B görünümde) ve etiketler (ekranda).
 
-Renk dili:
-- serbest öğe açık mavi, tam kısıtlı öğe yeşil, yardımcı öğe gri kesikli
-- seçili turuncu, imleç altındaki sarı, kural hatası kırmızı
-- bitmemiş taslak (düzenlenmiyorken) turuncumsu, bitmiş taslak soluk mavi
+Renkler SolidCraft'ın koyu tema belirteçleridir (crates/theme/src/palettes.rs, MIT OR Apache-2.0):
+- serbest öğe mavi (sketch), tam kısıtlı öğe yeşil (sketch_locked), yardımcı öğe turuncu kesikli
+- seçili mavi (sel_edge), imleç altındaki turuncu (hover_edge_lit), kural hatası kırmızı (error)
+- bitmemiş taslak (düzenlenmiyorken) amber (warning), bitmiş taslak soluk mavi
+- ölçüler lavanta (dimension), kısıt işaretleri kısıt kırmızısı (glyph_text)
 """
 
 import math
@@ -18,20 +19,21 @@ from ..core import geom, geom3d
 from ..core import constraints as C
 from . import store
 
-FREE = (0.55, 0.80, 1.00, 1.0)
-FIXED = (0.30, 0.90, 0.45, 1.0)
-CONS = (0.60, 0.60, 0.60, 0.8)
-SEL = (1.00, 0.55, 0.10, 1.0)
-HOVER = (1.00, 0.95, 0.30, 1.0)
-ERROR = (1.00, 0.25, 0.25, 1.0)
-IDLE_DONE = (0.55, 0.70, 0.90, 0.7)
-IDLE_OPEN = (1.00, 0.65, 0.30, 0.8)
-PREVIEW = (1.00, 1.00, 1.00, 0.6)
-LABEL = (0.90, 0.90, 0.90, 0.9)
-GLYPH = (0.75, 0.85, 0.95, 0.55)
-HULL = (0.70, 0.70, 0.75, 0.45)
-COMB = (0.95, 0.45, 0.85, 0.55)
-COMB_ENV = (0.95, 0.45, 0.85, 0.9)
+FREE = (0.361, 0.588, 1.000, 1.0)
+FIXED = (0.376, 0.800, 0.455, 1.0)
+CONS = (0.902, 0.510, 0.157, 0.9)
+SEL = (0.000, 0.498, 1.000, 1.0)
+HOVER = (1.000, 0.502, 0.000, 1.0)
+ERROR = (0.941, 0.392, 0.376, 1.0)
+IDLE_DONE = (0.361, 0.588, 1.000, 0.6)
+IDLE_OPEN = (0.925, 0.667, 0.275, 0.85)
+PREVIEW = (0.125, 0.745, 0.376, 0.85)
+LABEL = (0.910, 0.918, 0.933, 0.95)
+DIM = (0.682, 0.635, 0.780, 1.0)
+GLYPH = (0.757, 0.388, 0.345, 0.95)
+HULL = (0.502, 0.576, 0.643, 0.6)
+COMB = (1.000, 0.627, 0.235, 0.6)
+COMB_ENV = (0.765, 0.510, 1.000, 0.9)
 
 GLYPHS = {
     "horizontal": "Y", "vertical": "D", "parallel": "//", "perpendicular": "⊥",
@@ -208,6 +210,29 @@ def constraint_anchor(sk, con):
     c, r = pr[1], pr[2]
     a = pr[3] + pr[4] * 0.3 if pr[0] == "arc" else 1.2
     return (c[0] + r * math.cos(a), c[1] + r * math.sin(a)), g
+
+
+UI_REGIONS = {"HEADER", "TOOL_HEADER", "UI", "TOOLS", "ASSET_SHELF", "ASSET_SHELF_HEADER"}
+
+
+def over_ui(area, event):
+    """Fare alanın bir arayüz bölgesinin (şerit, N paneli) üstünde mi? Oradaki tık çizime
+    geçmemeli, düğmeye gitmeli."""
+    if area is None:
+        return False
+    for r in area.regions:
+        if r.type in UI_REGIONS and r.width > 1 and r.height > 1 and \
+                r.x <= event.mouse_x < r.x + r.width and r.y <= event.mouse_y < r.y + r.height:
+            return True
+    return False
+
+
+def redraw_all():
+    """Bütün pencerelerin bütün alanlarını (şerit ve paneller dahil) yeniden çizer."""
+    wm = bpy.context.window_manager
+    for win in wm.windows if wm else ():
+        for area in win.screen.areas:
+            area.tag_redraw()
 
 
 def register():
