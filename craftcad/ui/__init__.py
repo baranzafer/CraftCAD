@@ -1,0 +1,183 @@
+"""Blender arayüzü: operatörler, N paneli, çizim işleyicileri."""
+
+import bpy
+
+from ..core import constraints as C
+from ..core import rules, solver
+from . import draw, edit, store
+
+_report_cache = {}      # obje adı -> (rev, rapor)
+
+
+def sketch_report(obj):
+    rev = obj.get(store.REV, 0)
+    hit = _report_cache.get(obj.name)
+    if hit and hit[0] == rev:
+        return hit[1]
+    rep = rules.check(store.load(obj))
+    _report_cache[obj.name] = (rev, rep)
+    return rep
+
+
+class CRAFTCAD_OT_new_sketch(bpy.types.Operator):
+    bl_idname = "craftcad.new_sketch"
+    bl_label = "Yeni Taslak"
+    bl_description = "3B imlecin yerinde, seçilen düzlemde yeni bir taslak açar ve düzenlemeye başlar"
+    bl_options = {"REGISTER", "UNDO"}
+
+    plane: bpy.props.EnumProperty(
+        name="Düzlem",
+        items=[("XY", "XY (üst)", ""), ("XZ", "XZ (ön)", ""), ("YZ", "YZ (sağ)", "")],
+        default="XY")
+
+    @classmethod
+    def poll(cls, context):
+        return context.area is not None and context.area.type == "VIEW_3D" and draw.EDIT is None
+
+    def execute(self, context):
+        store.new_sketch_object(context, self.plane, f"Taslak {self.plane}")
+        return bpy.ops.craftcad.sketch_edit("INVOKE_DEFAULT")
+
+
+class CRAFTCAD_OT_constraint_delete(bpy.types.Operator):
+    bl_idname = "craftcad.constraint_delete"
+    bl_label = "Kısıtı Sil"
+    bl_description = "Bu kısıtı ya da ölçüyü siler"
+    bl_options = {"REGISTER", "UNDO"}
+
+    cid: bpy.props.IntProperty()
+
+    def execute(self, context):
+        obj = context.active_object
+        if not store.is_sketch(obj):
+            return {"CANCELLED"}
+        sk = store.load(obj)
+        if sk.constraints.pop(self.cid, None) is None:
+            return {"CANCELLED"}
+        sk.finished = False
+        solver.solve(sk)
+        store.save(obj, sk)
+        return {"FINISHED"}
+
+
+class CRAFTCAD_OT_finish(bpy.types.Operator):
+    bl_idname = "craftcad.finish"
+    bl_label = "Taslağı Bitir"
+    bl_description = "Kuralları denetler; hata yoksa taslağı bitmiş olarak işaretler"
+    bl_options = {"REGISTER", "UNDO"}
+
+    @classmethod
+    def poll(cls, context):
+        return store.is_sketch(context.active_object) and draw.EDIT is None
+
+    def execute(self, context):
+        obj = context.active_object
+        sk = store.load(obj)
+        rep = rules.check(sk)
+        if not rep.can_finish:
+            self.report({"ERROR"}, f"Bitirilemez: {len(rep.errors)} kural hatası")
+            return {"CANCELLED"}
+        sk.finished = True
+        store.save(obj, sk)
+        self.report({"INFO"}, f"Taslak bitti (DOF {rep.analysis.dof})")
+        return {"FINISHED"}
+
+
+class CRAFTCAD_PT_sketch(bpy.types.Panel):
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+    bl_category = "CraftCAD"
+    bl_label = "CraftCAD: Taslak"
+
+    def draw(self, context):
+        lay = self.layout
+        col = lay.column(align=True)
+        col.label(text="Yeni taslak:")
+        row = col.row(align=True)
+        for p, name in (("XY", "XY üst"), ("XZ", "XZ ön"), ("YZ", "YZ sağ")):
+            row.operator("craftcad.new_sketch", text=name).plane = p
+
+        obj = context.active_object
+        if not store.is_sketch(obj):
+            lay.label(text="Etkin obje bir taslak değil", icon="INFO")
+            return
+        sk = store.load(obj)
+        rep = sketch_report(obj)
+        box = lay.box()
+        box.label(text=obj.name, icon="OUTLINER_OB_EMPTY")
+        if draw.EDIT is not None and draw.EDIT.obj == obj:
+            box.label(text="Düzenleniyor", icon="GREASEPENCIL")
+        else:
+            row = box.row(align=True)
+            row.operator("craftcad.sketch_edit", text="Düzenle", icon="GREASEPENCIL")
+            row.operator("craftcad.finish", text="Bitir", icon="CHECKMARK")
+        state = "Bitti" if sk.finished else "Bitmedi"
+        box.label(text=f"Durum: {state}", icon="CHECKMARK" if sk.finished else "ERROR")
+        dof = rep.analysis.dof
+        box.label(text="Tam kısıtlı" if dof == 0 and sk.entities else f"Serbestlik (DOF): {dof}")
+        box.label(text=f"{len(sk.entities)} öğe · {len(sk.points)} düğüm · "
+                       f"{len(sk.constraints)} kısıt")
+
+        if rep.issues:
+            ib = lay.box()
+            ib.label(text="Kurallar")
+            for issue in rep.issues:
+                icon = "CANCEL" if issue.level == "error" else "INFO"
+                ib.label(text=f"{issue.code}: {issue.message}", icon=icon)
+        else:
+            lay.label(text="Kurallar: sorun yok", icon="CHECKMARK")
+
+        if sk.constraints:
+            cb = lay.box()
+            cb.label(text="Kısıtlar ve ölçüler")
+            for cid, con in sk.constraints.items():
+                row = cb.row(align=True)
+                name = C.label(con["type"])
+                if con["type"] in C.DIMENSIONS:
+                    name += f" = {store.fmt(con['value'])}"
+                row.label(text=name)
+                row.operator("craftcad.constraint_delete", text="", icon="X").cid = cid
+
+
+class CRAFTCAD_PT_help(bpy.types.Panel):
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+    bl_category = "CraftCAD"
+    bl_label = "CraftCAD: Kısayollar"
+    bl_options = {"DEFAULT_CLOSED"}
+
+    def draw(self, context):
+        col = self.layout.column(align=True)
+        for line in (
+            "W Seç / sürükle · X Sil",
+            "L Çizgi · O Daire · A Merkezli yay",
+            "D Ölçü (Shift: yatay / dikey mesafe)",
+            "H Yatay/Dikey · P Paralel · U Dik",
+            "E Eşit · T Teğet · K Üzerinde",
+            "M Orta nokta · F Sabitle · G Yardımcı",
+            "Sayı yaz + Enter: uzunluk / çap / yarıçap",
+            "Ctrl+Z / Ctrl+Shift+Z · B Görünümü hizala",
+            "Enter Bitir (kurallar geçerse) · Esc Çık",
+        ):
+            col.label(text=line)
+
+
+classes = (
+    CRAFTCAD_OT_new_sketch,
+    CRAFTCAD_OT_constraint_delete,
+    CRAFTCAD_OT_finish,
+    CRAFTCAD_PT_sketch,
+    CRAFTCAD_PT_help,
+) + edit.classes
+
+
+def register():
+    for c in classes:
+        bpy.utils.register_class(c)
+    draw.register()
+
+
+def unregister():
+    draw.unregister()
+    for c in reversed(classes):
+        bpy.utils.unregister_class(c)

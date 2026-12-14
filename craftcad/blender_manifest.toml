@@ -1,0 +1,12 @@
+schema_version = "1.0.0"
+
+id = "craftcad"
+version = "0.0.1"
+name = "CraftCAD"
+tagline = "Çizim öncelikli CAD: kesin taslak, kurallar ve yüzeyler"
+maintainer = "Zafer <baranzafer@outlook.com>"
+type = "add-on"
+
+blender_version_min = "4.2.0"
+
+license = ["SPDX:GPL-3.0-or-later"]
