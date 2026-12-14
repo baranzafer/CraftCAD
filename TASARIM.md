@@ -49,8 +49,14 @@ CraftCAD'de:
 
 3B taslakta E4: iki eğri bir düğüm olmadan birbirine 0,05 mm'den yakın geçemez.
 
-\* W4, 0.1.0'daki yüzey kapısında hata olacak: yüzey, sürekliliği bilinmeyen birleşimden
-kurulmaz.
+\* Yüzey kapısında (0.1.0) bildirilmemiş birleşim, 30°'den az kırılıyorsa hatadır (N1): niyet
+belirsizdir (G1 mi kırık mı?). Daha çok kırılan birleşim açık bir köşedir, Keskin (G0) sayılır.
+
+### Ağ kuralları (yüzey kapısı)
+
+N1–N13: `DEGISIKLIKLER.md` 0.1.0 ve `core/network.py`. Özet: kaynaklar bitmiş, eğriler iki
+aileye ayrılır, her u eğrisi her v eğrisini bir düğümde tam bir kez keser, sıra tutarlı, uçlar
+sınır eğrilerinde, kesişimde eğriler teğet değil.
 
 Ortak uçta süreklilik: iki öğe de uçtan içeri parametrelendiğinde teğetler zıt yönlü olmalı
 (Teğet, G1); G2'de ayrıca işaretli eğrilikler toplamı sıfırdır (eğrilik vektörü aynı).
@@ -91,7 +97,7 @@ craftcad/
 | **0.0.1** | Kesin model; düzlemde çizgi, yay, daire; düğüm birleştirme; yatay/dikey, paralel, dik, eşit, teğet, sabit, ölçüler; DOF gösterimi; E1–E6 kapısı | Yay yay olarak saklanıyor, DOF doğru, gereksiz / çelişen kısıt adıyla reddediliyor |
 | 0.0.2 | G2 (eğrilik) kısıtı; NURBS spline (geçiş noktalı + tutamaç, kontrol noktalı); eğrilik tarağı | Tarak SolidCraft'ınkiyle aynı |
 | 0.0.3 | 3B taslak; düzlem üstünde, delme, eksene paralel; düğüm sürekliliği | Örnek ağ hatasız |
-| 0.1.0 | Ağ denetleyici; Coons ve Gordon yüzeyi; süreklilik raporu | Alan ve kenar değerleri SolidCraft ile tolerans içinde |
+| **0.1.0** | Ağ denetleyici; Coons ve Gordon yüzeyi; süreklilik raporu | Alan ve kenar değerleri SolidCraft ile tolerans içinde |
 | 0.2.0 | Yamalar arası G1/G2; raylı loft; dikme ile katı; zebra | Zebra kırılmadan |
 
 ## 6. Doğruluk hakemi: SolidCraft

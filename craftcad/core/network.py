@@ -1,0 +1,449 @@
+"""Tel kafes ağı denetleyicisi (bpy'siz).
+
+Bir ağ, bir ya da birkaç bitmiş taslağın yardımcı olmayan eğrilerinden kurulur. Denetim
+topolojiye dayanır, yakınlığa değil:
+
+- **Düğüm kimliği** taslaklar arası tektir: 3B taslaktaki *Dış düğüme bağlı* düğüm, kaynak
+  taslağın düğümüyle aynı düğümdür.
+- **Ağ eğrisi** (zincir): Teğet (G1) ya da Pürüzsüz (G2) bildirilmiş birleşimlerden geçerek
+  birbirine eklenen öğeler. Keskin (G0) birleşim zinciri böler.
+- **Kesişim**: iki ağ eğrisinin ikisinin de üzerinde olan düğüm (uç, geçiş noktası, Üzerinde
+  ya da Dış eğri üzerinde kısıtıyla bağlı düğüm).
+
+Geçerli ağ: eğriler iki aileye (u, v) ayrılır; her u eğrisi her v eğrisini tam bir kez keser,
+aynı ailedeki eğriler kesişmez; sıra her eğride aynıdır; uçtaki eğriler ağın sınırıdır.
+
+Koordinatlar dünya mm'sidir: her kaynak taslak bir 4x4 çerçeveyle (taslak mm → dünya mm) gelir.
+"""
+
+import math
+
+import numpy as np
+
+from . import geom3d, nurbs, rules
+from .rules import Issue
+
+NODE_TOL = 1e-6     # mm: aynı düğümün kopyaları (dış bağ) bu kadar çakışmalı
+NEAR = rules.NEAR   # mm: farklı taslakların eğrileri düğümsüz bundan yakın geçemez
+EXCLUDE = 1.0       # mm: ortak düğüm çevresinde yakın geçiş sayılmaz
+MIN_ANGLE = 1.0     # derece: kesişimde u ve v eğrileri bundan daha paralel olamaz
+CORNER = 30.0       # derece: bildirilmemiş birleşim bundan çok kırılıyorsa açık bir köşedir (G0)
+JOIN = ("tangent", "curvature")
+
+
+class Piece:
+    """Tek bir taslak öğesi, dünya mm'sinde, t ∈ [0, 1]."""
+
+    def __init__(self, src, eid, sketch, frame, gid):
+        e = sketch.entities[eid]
+        self.src, self.eid, self.kind = src, eid, e["type"]
+        R, T = frame[:3, :3], frame[:3, 3]
+
+        def w(pid):
+            p = list(sketch.points[pid]) + [0.0] * (3 - sketch.dim)
+            return R @ np.array(p, dtype=float) + T
+
+        if self.kind == "line":
+            self.a, self.b = (w(p) for p in e["p"])
+        elif self.kind == "arc":
+            self.c = w(e["c"])
+            self.r = sketch.radius(eid)
+            self.a0, self.sweep = sketch.arc_angles(eid)
+            self.u, self.v = R[:, 0], R[:, 1]
+        else:
+            pts = [tuple(w(p)) for p in e["p"]]
+            self.cv = nurbs.make_curve(self.kind, pts, e.get("degree", 3))
+        self.start, self.end = gid(src, e["p"][0]), gid(src, e["p"][-1])
+        self.nodes = {}                                 # küresel düğüm -> t
+        poly = self.sample(200)
+        self.length = float(np.linalg.norm(np.diff(poly, axis=0), axis=1).sum())
+
+    def ders(self, t):
+        """[C, C', C''] (numpy)."""
+        if self.kind == "line":
+            d = self.b - self.a
+            return [self.a + t * d, d, np.zeros(3)]
+        if self.kind == "arc":
+            th = self.a0 + t * self.sweep
+            cu, su = math.cos(th), math.sin(th)
+            radial = cu * self.u + su * self.v
+            return [self.c + self.r * radial,
+                    self.sweep * self.r * (-su * self.u + cu * self.v),
+                    -self.sweep ** 2 * self.r * radial]
+        return [np.array(q) for q in self.cv.ders(t, 2)]
+
+    def point(self, t):
+        return self.ders(t)[0]
+
+    def sample(self, n):
+        return np.array([self.point(i / n) for i in range(n + 1)])
+
+    def closest(self, p):
+        if self.kind == "line":
+            d = self.b - self.a
+            return float(np.clip(np.dot(p - self.a, d) / max(np.dot(d, d), 1e-24), 0, 1))
+        if self.kind == "arc":
+            q = p - self.c
+            th = math.atan2(np.dot(q, self.v), np.dot(q, self.u))
+            return min(max(((th - self.a0) % (2 * math.pi)) / self.sweep, 0.0), 1.0)
+        return self.cv.closest(tuple(p))
+
+    @property
+    def name(self):
+        return f"{self.src}:{self.eid}"
+
+
+class Chain:
+    """Bir ağ eğrisi: G1 / G2 birleşimlerle eklenmiş öğeler. Parametre uzunluk paylarıyla."""
+
+    def __init__(self, parts):
+        self.parts = parts                              # [(Piece, ters mi)]
+        lens = np.array([p.length for p, _ in parts])
+        self.cum = np.concatenate(([0.0], np.cumsum(lens) / lens.sum()))
+        self.cum[-1] = 1.0
+        self.nodes = {}                                 # küresel düğüm -> t
+        for k, (pc, rev) in enumerate(parts):
+            for g, s in pc.nodes.items():
+                t = self.cum[k] + (1 - s if rev else s) * (self.cum[k + 1] - self.cum[k])
+                self.nodes.setdefault(g, t)
+        p0, r0 = parts[0]
+        p1, r1 = parts[-1]
+        self.start = p0.end if r0 else p0.start
+        self.end = p1.start if r1 else p1.end
+        self.flipped = False
+
+    def reverse(self):
+        self.flipped = not self.flipped
+        self.start, self.end = self.end, self.start
+        self.nodes = {g: 1.0 - t for g, t in self.nodes.items()}
+
+    def ders(self, t):
+        t = min(max(t, 0.0), 1.0)
+        if self.flipped:
+            c, d1, d2 = self._ders(1.0 - t)
+            return [c, -d1, d2]
+        return self._ders(t)
+
+    def _ders(self, t):
+        k = int(np.searchsorted(self.cum, t, side="right") - 1)
+        k = min(max(k, 0), len(self.parts) - 1)
+        span = self.cum[k + 1] - self.cum[k]
+        s = (t - self.cum[k]) / span
+        pc, rev = self.parts[k]
+        if rev:
+            c, d1, d2 = pc.ders(1.0 - s)
+            return [c, -d1 / span, d2 / span ** 2]
+        c, d1, d2 = pc.ders(s)
+        return [c, d1 / span, d2 / span ** 2]
+
+    def point(self, t):
+        return self.ders(t)[0]
+
+    def points(self, ts):
+        return np.array([self.point(t) for t in ts])
+
+    def sample(self, n=200):
+        return self.points(np.linspace(0.0, 1.0, n + 1))
+
+    @property
+    def name(self):
+        return "+".join(p.name for p, _ in self.parts)
+
+
+class Network:
+    def __init__(self, u, v, X):
+        self.u = u              # u eğrileri (v yönünde sıralı), her biri u'ya doğru
+        self.v = v              # v eğrileri (u yönünde sıralı)
+        self.X = X              # X[i][j] = u_i ∩ v_j (dünya mm)
+
+    def tu(self, i, j):
+        """u_i üzerindeki j. kesişimin parametresi."""
+        return self.u[i].nodes[self.gids[i][j]]
+
+    def tv(self, j, i):
+        return self.v[j].nodes[self.gids[i][j]]
+
+
+def check(sources):
+    """sources: [(ad, Sketch, 4x4 çerçeve)]. Dönüş: (Network ya da None, [Issue])."""
+    issues = []
+    loose = []                                          # (ad, düğüm): bildirilmemiş birleşim
+    for name, sk, _ in sources:
+        if not sk.finished:
+            issues.append(Issue("N1", "error", f"{name}: taslak bitmemiş"))
+            continue
+        for i in rules.check(sk).issues:
+            if i.code == "W4":
+                loose += [(name, p) for p in i.points]
+            elif i.level == "error":
+                issues.append(Issue("N1", "error", f"{name}: {i.code} {i.message}"))
+    if issues:
+        return None, issues
+
+    frames = {name: np.asarray(fr, dtype=float) for name, _, fr in sources}
+    sketches = {name: sk for name, sk, _ in sources}
+
+    # ---- küresel düğümler: dış bağlar aynı düğümdür
+    parent = {}
+
+    def find(k):
+        while parent.get(k, k) != k:
+            k = parent[k]
+        return k
+
+    for name, sk, _ in sources:
+        for c in sk.constraints.values():
+            if c["type"] == "ext_point" and c["src"][0] in sketches:
+                a, b = find((name, c["refs"][0])), find(tuple(c["src"]))
+                if a != b:
+                    parent[a] = b
+
+    def gid(name, pid):
+        return find((name, pid))
+
+    def world(key):
+        name, pid = key
+        sk = sketches[name]
+        p = list(sk.points[pid]) + [0.0] * (3 - sk.dim)
+        fr = frames[name]
+        return fr[:3, :3] @ np.array(p) + fr[:3, 3]
+
+    members = {}
+    for name, sk, _ in sources:
+        for pid in sk.points:
+            members.setdefault(gid(name, pid), []).append((name, pid))
+    pos = {}
+    for g, keys in members.items():
+        pts = [world(k) for k in keys]
+        pos[g] = pts[0]
+        if max(np.linalg.norm(p - pts[0]) for p in pts) > NODE_TOL:
+            issues.append(Issue("N2", "error", "Dış bağ kopmuş: bağlı düğümler çakışmıyor "
+                                               "(kaynak taslağı yeniden bitirin)", [pts[0]]))
+
+    # ---- öğeler
+    pieces = {}
+    for name, sk, _ in sources:
+        for eid, e in sk.entities.items():
+            if e.get("cons"):
+                continue
+            if e["type"] == "circle":
+                issues.append(Issue("N3", "error", f"{name}: daire (kapalı eğri) ağda "
+                                                   "kullanılamaz; yaylara bölün"))
+                continue
+            pieces[(name, eid)] = Piece(name, eid, sk, frames[name], gid)
+    if issues:
+        return None, issues
+    if not pieces:
+        return None, [Issue("N4", "error", "Seçili taslaklarda eğri yok")]
+
+    for (name, eid), pc in pieces.items():
+        sk = sketches[name]
+        e = sk.entities[eid]
+        pc.nodes[pc.start] = 0.0
+        pc.nodes[pc.end] = 1.0
+        inner = e["p"][1:-1] if e["type"] == "fitspline" else []
+        for pid in inner:
+            g = gid(name, pid)
+            pc.nodes.setdefault(g, pc.closest(pos[g]))
+    for name, sk, _ in sources:
+        for c in sk.constraints.values():
+            if c["type"] == "point_on" and (name, c["refs"][1]) in pieces:
+                pc, g = pieces[(name, c["refs"][1])], gid(name, c["refs"][0])
+            elif c["type"] == "ext_on" and tuple(c["src"]) in pieces:
+                pc, g = pieces[tuple(c["src"])], gid(name, c["refs"][0])
+            else:
+                continue
+            pc.nodes.setdefault(g, pc.closest(pos[g]))
+
+    # ---- bildirilmemiş birleşim: açık bir köşe (≥ CORNER) Keskin sayılır; neredeyse teğet bir
+    # birleşimde niyet belirsizdir (G1 mi, kırık mı?): bildirilmeli
+    for name, pid in loose:
+        sk = sketches[name]
+        es = [e for e in sk.entities if pid in sk.end_points(e) and not sk.entities[e].get("cons")]
+        if len(es) != 2 or any((name, e) not in pieces for e in es):
+            continue
+        a, b = (pieces[(name, e)] for e in es)
+        g = gid(name, pid)
+        da = a.ders(1.0)[1] if a.end == g else -a.ders(0.0)[1]     # gelen yön
+        db = b.ders(0.0)[1] if b.start == g else -b.ders(1.0)[1]    # giden yön
+        cosang = np.dot(da, db) / max(np.linalg.norm(da) * np.linalg.norm(db), 1e-30)
+        turn = math.degrees(math.acos(min(max(cosang, -1.0), 1.0)))
+        if turn < CORNER:
+            issues.append(Issue("N1", "error", f"{name}: {turn:.1f}° kırılan birleşimin "
+                                f"sürekliliği bildirilmemiş (J ile G0 / G1 / G2)", [pos[g]]))
+    if issues:
+        return None, issues
+
+    # ---- zincirler: G1 / G2 birleşimlerden geçer
+    link = {}                                           # (parça, düğüm) -> [parça]
+    for name, sk, _ in sources:
+        for c in sk.constraints.values():
+            if c["type"] not in JOIN or len(c["refs"]) != 2:
+                continue
+            a, b = ((name, r) for r in c["refs"])
+            if a not in pieces or b not in pieces:
+                continue
+            j = sk.shared_end(*c["refs"])
+            if j is None:
+                continue
+            g = gid(name, j)
+            link.setdefault((a, g), []).append(b)
+            link.setdefault((b, g), []).append(a)
+    for (pk, g), others in link.items():
+        if len(others) > 1:
+            issues.append(Issue("N5", "error", f"{pieces[pk].name}: bir uçta birden çok eğriyle "
+                                               "G1 / G2 bildirilmiş (dallanma)", [pos[g]]))
+    if issues:
+        return None, issues
+
+    closed = [pc for pc in pieces.values() if pc.start == pc.end]
+    if closed:
+        return None, [Issue("N3", "error", f"{pc.name}: kapalı ağ eğrisi henüz desteklenmiyor",
+                            [pos[pc.start]]) for pc in closed]
+    chains, used = [], set()
+    for start_key in pieces:
+        if start_key in used:
+            continue
+        # geri yürü: zincirin serbest ucunu bul (dallanma yok, yani yol tek)
+        key, g = start_key, pieces[start_key].start
+        while (key, g) in link:
+            nxt = link[(key, g)][0]
+            if nxt == start_key:
+                return None, [Issue("N3", "error", f"{pieces[start_key].name}: kapalı ağ eğrisi "
+                                                   "henüz desteklenmiyor", [pos[g]])]
+            pn = pieces[nxt]
+            g = pn.end if pn.start == g else pn.start
+            key = nxt
+        # serbest uç g'den ileri yürü
+        parts = []
+        while True:
+            pc = pieces[key]
+            rev = pc.start != g
+            parts.append((pc, rev))
+            used.add(key)
+            g = pc.start if rev else pc.end
+            if (key, g) not in link:
+                break
+            key = link[(key, g)][0]
+        chains.append(Chain(parts))
+
+    # ---- kesişimler
+    n = len(chains)
+    meet = {}
+    for a in range(n):
+        for b in range(a + 1, n):
+            common = set(chains[a].nodes) & set(chains[b].nodes)
+            if common:
+                meet[(a, b)] = common
+    # farklı taslaklardaki eğriler düğümsüz kesişemez (taslak içi E4 kuralı zaten denetler)
+    polys = [c.sample(160) for c in chains]
+    srcs = [{p.src for p, _ in c.parts} for c in chains]
+    for a in range(n):
+        for b in range(a + 1, n):
+            if srcs[a] == srcs[b]:
+                continue
+            keep = [pos[g] for g in meet.get((a, b), ())]
+            for d, x in geom3d.close_passes(polys[a], polys[b], NEAR):
+                if all(np.linalg.norm(np.array(x) - k) >= EXCLUDE for k in keep):
+                    issues.append(Issue("N6", "error", f"{chains[a].name} ile {chains[b].name} "
+                                        f"düğümsüz kesişiyor ({d:.3g} mm)", [x]))
+                    break
+    if issues:
+        return None, issues
+
+    # ---- iki aile
+    if n < 4:
+        return None, [Issue("N7", "error", f"Ağda {n} eğri var: her yönde en az iki eğri gerekir")]
+    nbr = {i: set() for i in range(n)}
+    for a, b in meet:
+        nbr[a].add(b)
+        nbr[b].add(a)
+    color = {0: 0}
+    stack = [0]
+    while stack:
+        a = stack.pop()
+        for b in nbr[a]:
+            if b not in color:
+                color[b] = 1 - color[a]
+                stack.append(b)
+            elif color[b] == color[a]:
+                g = next(iter(meet[(min(a, b), max(a, b))]))
+                issues.append(Issue("N8", "error", f"{chains[a].name} ile {chains[b].name} aynı "
+                                    "yönde ama kesişiyor: ağ u / v ailelerine ayrılamıyor",
+                                    [pos[g]]))
+                return None, issues
+    loose = [i for i in range(n) if i not in color]
+    if loose:
+        return None, [Issue("N9", "error", f"{chains[i].name} ağın geri kalanına bağlı değil",
+                            [chains[i].point(0.5)]) for i in loose]
+    U = [i for i in range(n) if color[i] == 0]
+    V = [i for i in range(n) if color[i] == 1]
+    if len(U) < 2 or len(V) < 2:
+        return None, [Issue("N7", "error", "Her yönde en az iki eğri gerekir "
+                                           f"(şimdi {len(U)} × {len(V)})")]
+    for a in U:
+        for b in V:
+            common = meet.get((min(a, b), max(a, b)), set())
+            if len(common) != 1:
+                what = "kesişmiyor" if not common else f"{len(common)} kez kesişiyor"
+                issues.append(Issue("N10", "error",
+                                    f"{chains[a].name} ile {chains[b].name} {what}: "
+                                    "her u eğrisi her v eğrisini tam bir kez kesmeli",
+                                    [pos[g] for g in common]))
+    if issues:
+        return None, issues
+
+    def X(a, b):
+        return next(iter(meet[(min(a, b), max(a, b))]))
+
+    # ---- sıra ve yön
+    def order(family, other):
+        """`other` eğrilerini family[0] boyunca sırala; family'nin her eğrisini o sıraya yönelt."""
+        ref = chains[family[0]]
+        seq = sorted(other, key=lambda b: ref.nodes[X(family[0], b)])
+        for a in family:
+            ts = [chains[a].nodes[X(a, b)] for b in seq]
+            inc = all(t1 < t2 for t1, t2 in zip(ts, ts[1:]))
+            dec = all(t1 > t2 for t1, t2 in zip(ts, ts[1:]))
+            if dec:
+                chains[a].reverse()
+            elif not inc:
+                issues.append(Issue("N11", "error", f"{chains[a].name}: kesişim sırası öteki "
+                                    "eğrilerle tutarsız (ağ kendi üstüne katlanıyor)",
+                                    [chains[a].point(0.5)]))
+        return seq
+
+    V = order(U, V)
+    U = order(V, U)
+    V = order(U, V)                                     # U yeniden sıralandı: yönleri tazele
+    if issues:
+        return None, issues
+
+    for fam, other in ((U, V), (V, U)):
+        for a in fam:
+            c = chains[a]
+            if c.start != X(a, other[0]) or c.end != X(a, other[-1]):
+                issues.append(Issue("N12", "error", f"{c.name}: uçları sınır eğrilerinde değil "
+                                    "(eğri sınırı aşıyor ya da ona ulaşmıyor)",
+                                    [c.point(0.0), c.point(1.0)]))
+    if issues:
+        return None, issues
+
+    gids = [[X(a, b) for b in V] for a in U]
+    for i, a in enumerate(U):
+        for j, b in enumerate(V):
+            g = gids[i][j]
+            du = chains[a].ders(chains[a].nodes[g])[1]
+            dv = chains[b].ders(chains[b].nodes[g])[1]
+            s = np.linalg.norm(np.cross(du, dv)) / max(np.linalg.norm(du) * np.linalg.norm(dv),
+                                                       1e-30)
+            if s < math.sin(math.radians(MIN_ANGLE)):
+                issues.append(Issue("N13", "error", f"{chains[a].name} ile {chains[b].name} "
+                                    "kesişimde teğet: yüzey orada tekil olur", [pos[g]]))
+    if issues:
+        return None, issues
+
+    net = Network([chains[a] for a in U], [chains[b] for b in V],
+                  [[pos[g] for g in row] for row in gids])
+    net.gids = gids
+    return net, []

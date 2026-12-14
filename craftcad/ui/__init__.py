@@ -4,7 +4,7 @@ import bpy
 
 from ..core import constraints as C
 from ..core import rules, solver
-from . import draw, edit, store
+from . import draw, edit, store, surface
 
 _report_cache = {}      # obje adı -> (rev, rapor)
 
@@ -161,7 +161,8 @@ class CRAFTCAD_PT_help(bpy.types.Panel):
             "W Seç / sürükle · X Sil",
             "L Çizgi · O Daire · A Merkezli yay",
             "S CV spline · I Noktalardan geçen spline",
-            "  (Enter / sağ tık ya da bir düğüme tık: bitir)",
+            "  (Enter / sağ tık: bitir; CV spline düğüme tıkta da biter)",
+            "  (geçiş spline'ı var olan düğümden geçip devam eder)",
             "D Ölçü (Shift: yatay / dikey mesafe)",
             "H Yatay/Dikey · P Paralel · U Dik",
             "E Eşit · T Teğet · Shift+T Pürüzsüz (G2)",
@@ -185,7 +186,7 @@ classes = (
     CRAFTCAD_OT_finish,
     CRAFTCAD_PT_sketch,
     CRAFTCAD_PT_help,
-) + edit.classes
+) + edit.classes + surface.classes
 
 
 def register():

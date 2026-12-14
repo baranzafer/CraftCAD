@@ -126,6 +126,9 @@ def _draw_view():
             (ccoords if e.get("cons") else coords).extend(polyline_pairs(w, e.get("cons")))
         lines(coords, col, 1.5)
         lines(ccoords, CONS, 1.0)
+    from . import surface
+    marks = [tuple(c / k for c in p) for i in surface.LAST["issues"] for p in i.at]
+    points(marks, ERROR, 12.0)
     if EDIT is not None:
         try:
             EDIT.draw_view()

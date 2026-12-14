@@ -635,13 +635,14 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
         return True
 
     def click_spline(self):
-        """Her tık bir nokta ekler. Var olan bir düğüme tık (ilk nokta hariç) spline'ı orada
-        bitirir; Enter / sağ tık da bitirir."""
+        """Her tık bir nokta ekler. CV spline var olan bir düğüme tıkta (ilk nokta hariç) orada
+        biter. Geçiş spline'ı var olan düğümden geçip devam eder (tel kafes ağında eğriler
+        birbirinin düğümünden geçer). Enter / sağ tık bitirir."""
         if self.stage and self.hover and self.hover[0] == "P":
             if self.hover[1] in self.stage:
                 return True
             self.stage.append(self.hover[1])
-            return self.finish_spline()
+            return self.finish_spline() if self.tool == "SPLINE" else True
         if self.stage:
             if self.tool == "SPLINE":            # CV'ler eğri üzerinde değil: hiçbir şeye yapışmaz
                 self.hover = None

@@ -125,7 +125,8 @@ def refresh_externals(obj, sk):
 
 
 def update_dependents(src_obj, depth=0):
-    """`src_obj`'a bağlı 3B taslakları kaynağı izleyecek şekilde yeniden çözer."""
+    """`src_obj`'a bağlı 3B taslakları kaynağı izleyecek şekilde yeniden çözer; ondan kurulmuş
+    yüzeyleri yeniden kurar."""
     if depth > 4:
         return
     from ..core import solver
@@ -141,6 +142,8 @@ def update_dependents(src_obj, depth=0):
             obj[KEY] = sk.to_json()
             obj[REV] = int(obj.get(REV, 0)) + 1
             update_dependents(obj, depth + 1)
+    from . import surface
+    surface.update_from(src_obj)
 
 
 def fmt(v):

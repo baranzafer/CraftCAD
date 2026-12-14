@@ -1,5 +1,30 @@
 # Değişiklikler
 
+## 0.1.0 — Tel kafes ağından yüzey (Coons / Gordon)
+
+- **Ağ denetleyici** (`core/network.py`): seçili bitmiş taslakların yardımcı olmayan eğrileri bir
+  ağ olarak denetlenir. Denetim topolojiye dayanır: taslaklar arası dış bağlar aynı düğümdür;
+  G1 / G2 birleşimli öğeler tek bir ağ eğrisi (zincir) olur, G0 zinciri böler.
+  Hata kodları: N1 kaynak taslak bitmemiş / kural hatası / neredeyse teğet (< 30°) bildirilmemiş
+  birleşim, N2 kopuk dış bağ, N3 kapalı eğri, N5 dallanan süreklilik, N6 taslaklar arası düğümsüz
+  kesişim, N7 her yönde en az iki eğri, N8 ağ iki aileye ayrılamıyor, N9 bağlı olmayan eğri,
+  N10 bir u eğrisi bir v eğrisini tam bir kez kesmiyor, N11 tutarsız sıra, N12 uç sınırda değil,
+  N13 kesişimde teğet eğriler (tekil yüzey).
+- **Gordon yüzeyi** (`core/surface.py`): S = L1 + L2 − T. Eğriler kesişimleri ortak
+  parametrelere gelecek şekilde C2 tekdüze fonksiyonla yeniden parametrelenir, ortak kübik düğüm
+  vektörüne kesişimlerden tam geçerek oturtulur (sapma < 1e-4 mm hedefi, 1e-3 mm sınırı). Sonuç
+  tek bir 3 × 3 derece B-spline yüzey; iç süreklilik C2. 2 × 2 ağ Coons yamasıdır.
+- **Blender:** "CraftCAD: Yüzey" paneli — *Ağdan Yüzey* (seçili taslaklardan), *Örnek Ağ*,
+  *Yeniden Kur*. Yüzey bir mesh objesidir; kesin B-spline tanımı objede saklanır, normaller kesin
+  yüzeyden gelir. Kaynak taslak yeniden bitirilince yüzey kendiliğinden yeniden kurulur; ağ
+  denetimi başarısız olursa eski geometri kalır ve sebep panelde yazılır. Başarısız denemenin
+  hata yerleri görünümde kırmızı noktalarla gösterilir.
+- **Rapor:** ağ boyutu, kontrol ağı, ağ eğrilerinden ve kesişimlerden sapma, alan.
+- **SolidCraft karşılaştırması:** aynı dört Bézier kenarlı Coons yaması — CraftCAD 9823,91 mm²,
+  SolidCraft 9821,23 mm² (%0,03).
+- Geçiş spline'ı (I) artık var olan bir düğüme tıklanınca bitmez, o düğümden geçip devam eder
+  (ağ eğrileri birbirinin düğümünden geçebilsin). CV spline eskisi gibi düğümde biter.
+
 ## 0.0.3 — 3B taslak ve taslaklar arası bağ
 
 - **3B taslak** (panelde "3B taslak"): düğümler (x, y, z); 3B çizgi, CV spline ve noktalardan
