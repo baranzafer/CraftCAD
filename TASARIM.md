@@ -45,6 +45,12 @@ CraftCAD'de:
 | W1 | Taslak tam kısıtlı değil (DOF > 0) | Bilgi |
 | W2 | Açık uç (yalnızca bir öğeye bağlı düğüm) | Bilgi |
 | W3 | Spline'da büküm noktası (eğrilik işaret değiştiriyor) | Bilgi |
+| W4 | Eğri içeren birleşimin sürekliliği (G0 / G1 / G2) bildirilmemiş | Bilgi* |
+
+3B taslakta E4: iki eğri bir düğüm olmadan birbirine 0,05 mm'den yakın geçemez.
+
+\* W4, 0.1.0'daki yüzey kapısında hata olacak: yüzey, sürekliliği bilinmeyen birleşimden
+kurulmaz.
 
 Ortak uçta süreklilik: iki öğe de uçtan içeri parametrelendiğinde teğetler zıt yönlü olmalı
 (Teğet, G1); G2'de ayrıca işaretli eğrilikler toplamı sıfırdır (eğrilik vektörü aynı).

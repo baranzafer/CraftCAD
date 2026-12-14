@@ -14,7 +14,7 @@ import gpu
 from bpy_extras import view3d_utils
 from gpu_extras.batch import batch_for_shader
 
-from ..core import geom
+from ..core import geom, geom3d
 from ..core import constraints as C
 from . import store
 
@@ -35,8 +35,9 @@ COMB_ENV = (0.95, 0.45, 0.85, 0.9)
 
 GLYPHS = {
     "horizontal": "Y", "vertical": "D", "parallel": "//", "perpendicular": "⊥",
-    "equal": "=", "tangent": "T", "curvature": "G2", "point_on": "o", "midpoint": "M",
-    "fix": "S",
+    "equal": "=", "tangent": "G1", "curvature": "G2", "sharp": "G0", "point_on": "o",
+    "midpoint": "M", "fix": "S", "along_axis": "∥", "on_plane": "Dz", "ext_point": "@",
+    "ext_on": "@~",
 }
 
 _handles = []
@@ -89,10 +90,16 @@ def polyline_pairs(pts, dashed=False):
     return out
 
 
+def entity_pts(sk, eid, n=96):
+    """Öğenin taslak koordinatında örnek noktaları (2B ya da 3B)."""
+    if sk.dim == 3:
+        return geom3d.polyline(sk, eid, n)
+    return geom.sample(geom.primitive(sk, eid), n)
+
+
 def entity_world(obj, sk, eid, k, fr, n=96):
-    pr = geom.primitive(sk, eid)
-    pts = geom.sample(pr, n)
-    if pr[0] == "line" and sk.entities[eid].get("cons"):
+    pts = entity_pts(sk, eid, n)
+    if sk.entities[eid]["type"] == "line" and sk.entities[eid].get("cons"):
         a, b = pts
         m = 24
         pts = [(a[0] + (b[0] - a[0]) * i / m, a[1] + (b[1] - a[1]) * i / m) for i in range(m + 1)]
@@ -167,15 +174,23 @@ def constraint_anchor(sk, con):
             a, b = (sk.points[p] for p in sk.entities[refs[0]]["p"])
         else:
             a, b = sk.points[refs[0]], sk.points[refs[1]]
-        return ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), store.fmt(v)
+        return tuple((x + y) / 2 for x, y in zip(a, b)), store.fmt(v)
     g = GLYPHS.get(t, "?")
-    if t in ("tangent", "curvature"):
+    if t == "along_axis":
+        g += str(con["value"]).upper()
+    elif t == "on_plane":
+        g += "XYZ"[con["axis"]] + "=" + store.fmt(con["value"])
+    if t in ("tangent", "curvature", "sharp"):
         joint = sk.shared_end(*refs)
         if joint is not None:
             return tuple(sk.points[joint]), g
     target = refs[-1] if t in ("point_on", "midpoint") else refs[0]
     if target in sk.points:
         return tuple(sk.points[target]), g
+    if sk.dim == 3:
+        pts = entity_pts(sk, target, 30)
+        return pts[len(pts) // 3] if len(pts) > 2 else \
+            tuple(x * 0.65 + y * 0.35 for x, y in zip(pts[0], pts[1])), g
     pr = geom.primitive(sk, target)
     if pr[0] == "poly":
         return pr[1][len(pr[1]) // 3], g

@@ -92,14 +92,36 @@ def curve_ders(ctrl, p, U, u, nd=2):
     ders = basis_ders(span, u, p, nd_eff, U)
     out = []
     for k in range(nd + 1):
-        x = y = 0.0
+        acc = [0.0] * len(ctrl[0])          # boyuttan bağımsız: 2B ya da 3B
         if k <= nd_eff:
             for j in range(p + 1):
-                cx, cy = ctrl[span - p + j]
-                x += ders[k][j] * cx
-                y += ders[k][j] * cy
-        out.append((x, y))
+                c = ctrl[span - p + j]
+                w = ders[k][j]
+                for i in range(len(acc)):
+                    acc[i] += w * c[i]
+        out.append(tuple(acc))
     return out
+
+
+def dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+
+def norm(a):
+    return math.sqrt(dot(a, a))
+
+
+def cross3(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def curvature_vector(d1, d2):
+    """Eğrilik vektörü κN (yönden bağımsız): (d2 − (d2·t)t) / |d1|²."""
+    s2 = dot(d1, d1)
+    if s2 < 1e-24:
+        return tuple(0.0 for _ in d1)
+    f = dot(d2, d1) / s2
+    return tuple((b - f * a) / s2 for a, b in zip(d1, d2))
 
 
 def degree_for(n, want=3):
@@ -145,12 +167,14 @@ class Curve:
         return [self.point(i / n) for i in range(n + 1)]
 
     def curvature(self, u):
-        """İşaretli eğrilik (1/mm): soldan dönüş pozitif."""
+        """2B: işaretli eğrilik (1/mm), soldan dönüş pozitif. 3B: eğrilik büyüklüğü."""
         _, d1, d2 = self.ders(u, 2)
-        s = math.hypot(*d1)
+        s = norm(d1)
         if s < 1e-12:
             return 0.0
-        return (d1[0] * d2[1] - d1[1] * d2[0]) / s ** 3
+        if len(d1) == 2:
+            return (d1[0] * d2[1] - d1[1] * d2[0]) / s ** 3
+        return norm(curvature_vector(d1, d2))
 
     def closest(self, pt, samples=64, iters=8):
         """Noktaya en yakın parametre (örnekleme + Newton)."""
@@ -158,15 +182,15 @@ class Curve:
         for i in range(samples + 1):
             u = i / samples
             c = self.point(u)
-            d = (c[0] - pt[0]) ** 2 + (c[1] - pt[1]) ** 2
+            d = sum((a - b) ** 2 for a, b in zip(c, pt))
             if d < bd:
                 best, bd = u, d
         u = best
         for _ in range(iters):
             c, d1, d2 = self.ders(u, 2)
-            rx, ry = c[0] - pt[0], c[1] - pt[1]
-            f = rx * d1[0] + ry * d1[1]
-            df = d1[0] ** 2 + d1[1] ** 2 + rx * d2[0] + ry * d2[1]
+            r = [a - b for a, b in zip(c, pt)]
+            f = dot(r, d1)
+            df = dot(d1, d1) + dot(r, d2)
             if abs(df) < 1e-14:
                 break
             nu = min(max(u - f / df, 0.0), 1.0)

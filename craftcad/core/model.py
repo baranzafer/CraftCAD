@@ -23,8 +23,9 @@ FORMAT = 1
 
 
 class Sketch:
-    def __init__(self):
-        self.points = {}        # id -> [x, y]
+    def __init__(self, dim=2):
+        self.dim = dim          # 2: düzlemde taslak, 3: 3B taslak
+        self.points = {}        # id -> [x, y] ya da [x, y, z]
         self.entities = {}      # id -> dict
         self.constraints = {}   # id -> dict
         self.next_id = 1
@@ -42,6 +43,7 @@ class Sketch:
     def to_dict(self):
         return {
             "format": FORMAT,
+            "dim": self.dim,
             "points": {str(k): list(v) for k, v in self.points.items()},
             "entities": {str(k): dict(v) for k, v in self.entities.items()},
             "constraints": {str(k): dict(v) for k, v in self.constraints.items()},
@@ -51,8 +53,8 @@ class Sketch:
 
     @classmethod
     def from_dict(cls, d):
-        s = cls()
-        s.points = {int(k): [float(v[0]), float(v[1])] for k, v in d.get("points", {}).items()}
+        s = cls(int(d.get("dim", 2)))
+        s.points = {int(k): [float(c) for c in v[:s.dim]] for k, v in d.get("points", {}).items()}
         s.entities = {int(k): _clean(v) for k, v in d.get("entities", {}).items()}
         s.constraints = {int(k): _clean(v) for k, v in d.get("constraints", {}).items()}
         s.next_id = int(d.get("next_id", 1))
@@ -69,10 +71,14 @@ class Sketch:
     def from_json(cls, text):
         return cls.from_dict(json.loads(text)) if text else cls()
 
+    def external_sources(self):
+        """Bu taslağın bağlı olduğu dış taslakların (obje) adları."""
+        return {c["src"][0] for c in self.constraints.values() if "src" in c}
+
     # ------------------------------------------------------------------ oluşturma
-    def add_point(self, x, y):
+    def add_point(self, x, y, z=0.0):
         i = self._new_id()
-        self.points[i] = [float(x), float(y)]
+        self.points[i] = [float(x), float(y)] + ([float(z)] if self.dim == 3 else [])
         return i
 
     def add_line(self, a, b, cons=False):

@@ -26,6 +26,11 @@ TYPES = {
     "point_on":      ("Üzerinde", "PE", False),
     "midpoint":      ("Orta nokta", "PL", False),
     "fix":           ("Sabit", "P", True),
+    "sharp":         ("Keskin (G0)", "EE", False),
+    "along_axis":    ("Eksene paralel", "L", True),
+    "on_plane":      ("Düzlem üstünde", "P", True),
+    "ext_point":     ("Dış düğüme bağlı", "P", True),
+    "ext_on":        ("Dış eğri üzerinde", "P", False),
     "distance":      ("Mesafe", "PP", True),
     "hdistance":     ("Yatay mesafe", "PP", True),
     "vdistance":     ("Dikey mesafe", "PP", True),
@@ -51,7 +56,7 @@ class View:
 
     def p(self, pid):
         i = self.layout.point[pid]
-        return self.x[i], self.x[i + 1]
+        return tuple(self.x[i:i + self.layout.dim])
 
     def r(self, eid):
         e = self.sk.entities[eid]
@@ -135,6 +140,11 @@ def residual(v, con):
     t = con["type"]
     refs = con["refs"]
     sk = v.sk
+    if sk.dim == 3:
+        from . import constraints3d
+        return constraints3d.residual(v, con)
+    if t == "sharp":                      # yalnızca bildirim: denklemi yok
+        return []
 
     if t == "_arc":                       # yayın iki ucu merkezden aynı uzaklıkta (örtük)
         e = sk.entities[refs[0]]
@@ -239,7 +249,7 @@ def depends(sketch, layout, con):
         if pid in layout.point and pid not in seen:
             seen.add(pid)
             i = layout.point[pid]
-            idx.extend((i, i + 1))
+            idx.extend(range(i, i + layout.dim))
 
     for r in con["refs"]:
         if r in sketch.points:
@@ -256,6 +266,8 @@ def check_refs(sketch, ctype, refs):
     """Başvuruların kısıt türüne uyup uymadığını söyler; uymuyorsa Türkçe hata metni döner."""
     if ctype not in TYPES:
         return f"bilinmeyen kısıt: {ctype}"
+    if sketch.dim == 2 and ctype in ("along_axis", "on_plane", "ext_point", "ext_on"):
+        return f"{label(ctype)} yalnızca 3B taslakta kullanılır"
     want = TYPES[ctype][1]
     if len(refs) != len(want):
         return f"{label(ctype)} {len(want)} öğe ister"
@@ -271,6 +283,14 @@ def check_refs(sketch, ctype, refs):
             return f"{label(ctype)} yalnızca çizgilerle çalışır"
         if code == "C" and et not in ("arc", "circle"):
             return f"{label(ctype)} yalnızca yay ve dairelerle çalışır"
+    if sketch.dim == 3:
+        from . import constraints3d
+        return constraints3d.check_refs(sketch, ctype, refs) or \
+            _common_checks(sketch, ctype, refs)
+    if ctype == "sharp":
+        if refs[0] == refs[1] or sketch.shared_end(*refs) is None:
+            return "Keskin (G0): iki öğe ortak bir uçta birleşmeli"
+        return None
     if ctype == "equal":
         kinds = {sketch.entities[r]["type"] for r in refs}
         kinds = {"round" if k in ("arc", "circle") else k for k in kinds}
@@ -292,6 +312,10 @@ def check_refs(sketch, ctype, refs):
             return "Teğet: aynı uçtaki iki çizgi için Paralel (doğrusal) kullanın"
         if ctype == "curvature" and kinds.count("line") == 2:
             return "Pürüzsüz (G2): iki çizgi arasında eğrilik yoktur"
+    return _common_checks(sketch, ctype, refs)
+
+
+def _common_checks(sketch, ctype, refs):
     if ctype in ("parallel", "perpendicular", "equal", "tangent", "curvature") \
             and refs[0] == refs[1]:
         return f"{label(ctype)}: iki farklı öğe seçin"

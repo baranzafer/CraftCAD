@@ -6,7 +6,7 @@ Kodlar TASARIM.md §2'deki tabloyla aynıdır.
 
 import math
 
-from . import geom
+from . import geom, geom3d
 from . import solver
 
 ZERO = 1e-6         # mm: bunun altı "sıfır"
@@ -51,6 +51,8 @@ def _fmt(v):
 
 
 def check(sketch):
+    if sketch.dim == 3:
+        return check3(sketch)
     issues = []
     prims = {}
     for eid in sketch.entities:
@@ -93,20 +95,7 @@ def check(sketch):
                 issues.append(Issue("W3", "info", f"Spline'da {n} büküm noktası var "
                                                   "(eğrilik yön değiştiriyor)", entities=[eid]))
 
-    # E3: birleşmemiş yakın düğümler (CV spline'ın eğri üzerinde olmayan ara noktaları hariç)
-    inner = set()
-    for e in sketch.entities.values():
-        if e["type"] == "spline":
-            inner.update(e["p"][1:-1])
-    ids = [p for p in sketch.points if p not in inner]
-    for i, a in enumerate(ids):
-        pa = sketch.points[a]
-        for b in ids[i + 1:]:
-            d = math.dist(pa, sketch.points[b])
-            if d < NEAR:
-                issues.append(Issue("E3", "error",
-                                    f"Birleşmemiş uçlar: aralarında {_fmt(d)} var",
-                                    [pa], points=[a, b]))
+    _near_nodes(sketch, issues)
 
     # E4 / E5: düğümsüz kesişim ve üst üste binme (yardımcı geometri hariç)
     real = [e for e in sketch.entities if not sketch.entities[e].get("cons")]
@@ -122,7 +111,28 @@ def check(sketch):
                                         "Düğümsüz kesişim: öğeler bir düğüm olmadan kesişiyor",
                                         [x], [a, b]))
 
-    # E6 + bilgi: kısıtlar ve DOF
+    return Report(issues, _common_tail(sketch, issues, real))
+
+
+def _near_nodes(sketch, issues):
+    """E3: birleşmemiş yakın düğümler (CV spline'ın eğri üzerinde olmayan ara noktaları hariç)."""
+    inner = set()
+    for e in sketch.entities.values():
+        if e["type"] == "spline":
+            inner.update(e["p"][1:-1])
+    ids = [p for p in sketch.points if p not in inner]
+    for i, a in enumerate(ids):
+        pa = sketch.points[a]
+        for b in ids[i + 1:]:
+            d = math.dist(pa, sketch.points[b])
+            if d < NEAR:
+                issues.append(Issue("E3", "error",
+                                    f"Birleşmemiş uçlar: aralarında {_fmt(d)} var",
+                                    [pa], points=[a, b]))
+
+
+def _common_tail(sketch, issues, real):
+    """E6, W1, W2, W4: kısıtlar, DOF, açık uçlar, sürekliliği bildirilmemiş birleşimler."""
     an = solver.analyze(sketch)
     if an.residual > 1e-6:
         issues.append(Issue("E6", "error", f"Kısıtlar sağlanmıyor (artık {an.residual:.3g} mm)"))
@@ -130,17 +140,80 @@ def check(sketch):
         issues.append(Issue("W1", "info", f"Tam kısıtlı değil: {an.dof} serbestlik derecesi kaldı",
                             points=sorted(an.free_points)))
 
-    # W2: açık uçlar
-    degree = {}
+    ends = {}
     for eid in real:
         for p in sketch.end_points(eid):
-            degree[p] = degree.get(p, 0) + 1
-    on_curve = {c["refs"][0] for c in sketch.constraints.values() if c["type"] == "point_on"}
-    open_ends = [p for p, n in degree.items() if n == 1 and p not in on_curve]
+            ends.setdefault(p, []).append(eid)
+    attached = {c["refs"][0] for c in sketch.constraints.values()
+                if c["type"] in ("point_on", "ext_on", "ext_point")}
+    open_ends = [p for p, es in ends.items() if len(es) == 1 and p not in attached]
     if open_ends:
         issues.append(Issue("W2", "info", f"{len(open_ends)} açık uç var",
                             [sketch.points[p] for p in open_ends], points=open_ends))
-    return Report(issues, an)
+
+    # İki çizginin köşesi kendiliğinden bellidir; bildirim eğri içeren birleşimlerde istenir.
+    loose = [p for p, es in ends.items()
+             if len(es) == 2 and solver.junction_level(sketch, *es) is None
+             and any(sketch.entities[e]["type"] != "line" for e in es)]
+    if loose:
+        issues.append(Issue("W4", "info", f"{len(loose)} birleşimin sürekliliği bildirilmemiş "
+                                          "(J ile G0 / G1 / G2 seçin)",
+                            [sketch.points[p] for p in loose], points=loose))
+    return an
+
+
+def check3(sketch):
+    """3B taslak kuralları."""
+    issues = []
+    polys = {eid: geom3d.polyline(sketch, eid) for eid in sketch.entities}
+
+    for eid, pts in polys.items():
+        L = geom3d.length(pts)
+        mid = pts[len(pts) // 2]
+        if L < ZERO:
+            issues.append(Issue("E1", "error", "Sıfır uzunlukta öğe", [mid], [eid]))
+        elif L < TINY:
+            issues.append(Issue("E2", "error", f"Çok küçük öğe ({_fmt(L)} < {_fmt(TINY)})",
+                                [mid], [eid]))
+        e = sketch.entities[eid]
+        if e["type"] in ("spline", "fitspline"):
+            pts_c = [sketch.points[p] for p in e["p"]]
+            for a, b in zip(pts_c, pts_c[1:]):
+                if math.dist(a, b) < TINY:
+                    issues.append(Issue("E8", "error", "Çakışık spline noktaları: sivri uç oluşur",
+                                        [a], [eid]))
+                    break
+
+    _near_nodes(sketch, issues)
+
+    # E4 (3B): iki eğri düğüm olmadan birbirine NEAR'dan yakın geçemez
+    real = [e for e in sketch.entities if not sketch.entities[e].get("cons")]
+    for i, a in enumerate(real):
+        for b in real[i + 1:]:
+            keep_out = _junction_points(sketch, a, b)
+            for d, x in geom3d.close_passes(polys[a], polys[b], NEAR):
+                if any(math.dist(x, k) < EXCLUDE for k in keep_out):
+                    continue
+                issues.append(Issue("E4", "error",
+                                    f"Düğümsüz yakın geçiş: eğriler {_fmt(d)} yakından geçiyor",
+                                    [x], [a, b]))
+                break
+    return Report(issues, _common_tail(sketch, issues, real))
+
+
+EXCLUDE = 1.0       # mm: ortak düğüm çevresinde yakın geçiş sayılmaz
+
+
+def _junction_points(sketch, a, b):
+    """İki eğrinin bir düğümde buluştuğu yerler: ortak düğüm (geçiş spline'ının ara noktası
+    dahil) ya da Üzerinde ile T birleşimi."""
+    pts = [sketch.points[p] for p in set(sketch.entity_points(a)) & set(sketch.entity_points(b))]
+    for c in sketch.constraints.values():
+        if c["type"] == "point_on":
+            p, e = c["refs"]
+            if e in (a, b) and p in sketch.end_points(b if e == a else a):
+                pts.append(sketch.points[p])
+    return pts
 
 
 def _inflections(curve, n=200, eps=1e-9):
@@ -166,7 +239,7 @@ def _mid(pr):
 def _allowed_crossing(sketch, a, b, x):
     """Kesişim bir düğümde mi? Ortak düğüm, ya da bir öğenin ucunun diğerinin üzerinde
     olduğu (Üzerinde kısıtıyla bağlı) bir T birleşimi, ya da Teğet kısıtlı değme."""
-    shared = set(sketch.end_points(a)) & set(sketch.end_points(b))
+    shared = set(sketch.entity_points(a)) & set(sketch.entity_points(b))
     for p in shared:
         if math.dist(sketch.points[p], x) < CROSS_TOL * 100:
             return True

@@ -27,7 +27,8 @@ class CRAFTCAD_OT_new_sketch(bpy.types.Operator):
 
     plane: bpy.props.EnumProperty(
         name="Düzlem",
-        items=[("XY", "XY (üst)", ""), ("XZ", "XZ (ön)", ""), ("YZ", "YZ (sağ)", "")],
+        items=[("XY", "XY (üst)", ""), ("XZ", "XZ (ön)", ""), ("YZ", "YZ (sağ)", ""),
+               ("3D", "3B taslak", "Uzayda serbest taslak")],
         default="XY")
 
     @classmethod
@@ -35,7 +36,10 @@ class CRAFTCAD_OT_new_sketch(bpy.types.Operator):
         return context.area is not None and context.area.type == "VIEW_3D" and draw.EDIT is None
 
     def execute(self, context):
-        store.new_sketch_object(context, self.plane, f"Taslak {self.plane}")
+        if self.plane == "3D":
+            store.new_sketch_object(context, name="3B Taslak", dim=3)
+        else:
+            store.new_sketch_object(context, self.plane, f"Taslak {self.plane}")
         return bpy.ops.craftcad.sketch_edit("INVOKE_DEFAULT")
 
 
@@ -96,6 +100,7 @@ class CRAFTCAD_PT_sketch(bpy.types.Panel):
         row = col.row(align=True)
         for p, name in (("XY", "XY üst"), ("XZ", "XZ ön"), ("YZ", "YZ sağ")):
             row.operator("craftcad.new_sketch", text=name).plane = p
+        col.operator("craftcad.new_sketch", text="3B taslak", icon="EMPTY_AXIS").plane = "3D"
 
         obj = context.active_object
         if not store.is_sketch(obj):
@@ -104,7 +109,11 @@ class CRAFTCAD_PT_sketch(bpy.types.Panel):
         sk = store.load(obj)
         rep = sketch_report(obj)
         box = lay.box()
-        box.label(text=obj.name, icon="OUTLINER_OB_EMPTY")
+        box.label(text=obj.name + ("  (3B)" if sk.dim == 3 else ""), icon="OUTLINER_OB_EMPTY")
+        missing = sorted(n for n in sk.external_sources() if not store.is_sketch(
+            bpy.data.objects.get(n)))
+        if missing:
+            box.label(text="Bağlı taslak bulunamadı: " + ", ".join(missing), icon="ERROR")
         if draw.EDIT is not None and draw.EDIT.obj == obj:
             box.label(text="Düzenleniyor", icon="GREASEPENCIL")
         else:
@@ -158,6 +167,11 @@ class CRAFTCAD_PT_help(bpy.types.Panel):
             "E Eşit · T Teğet · Shift+T Pürüzsüz (G2)",
             "K Üzerinde · M Orta nokta · F Sabitle",
             "G Yardımcı · C Eğrilik tarağı",
+            "J Birleşim: düğüme tık → G0 / G1 / G2",
+            "3B: Shift+X/Y/Z çalışma düzlemi",
+            "3B: x;y;z yazıp Enter → koordinat",
+            "3B: H Eksene paralel · Q Düzlem üstünde",
+            "3B: başka taslağa yakala → bağlı düğüm",
             "Sayı yaz + Enter: uzunluk / çap / yarıçap",
             "Ctrl+Z / Ctrl+Shift+Z · B Görünümü hizala",
             "Enter Bitir (kurallar geçerse) · Esc Çık",

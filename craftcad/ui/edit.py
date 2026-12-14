@@ -34,9 +34,23 @@ TOOLS = {
     "MIDPOINT": ("Orta nokta", "M"),
     "FIX": ("Sabitle", "F"),
     "CONS": ("Yardımcı geometri", "G"),
+    "JUNCTION": ("Birleşim sürekliliği (G0 / G1 / G2)", "J"),
+    "AXIS": ("Eksene paralel", "H"),
+    "ONPLANE": ("Düzlem üstünde", "Q"),
 }
-KEYS = {v[1]: k for k, v in TOOLS.items() if len(v[1]) == 1}
+ONLY_2D = {"CIRCLE", "ARC", "HV"}
+ONLY_3D = {"AXIS", "ONPLANE"}
+
+
+def tool_for_key(key, dim3):
+    for name, (_, k) in TOOLS.items():
+        if k == key and (name not in ONLY_2D if dim3 else name not in ONLY_3D):
+            return name
+    return None
+
+
 SPLINE_TOOLS = {"SPLINE": "spline", "FITSPLINE": "fitspline"}
+LEVELS = ("Keskin (G0)", "Teğet (G1)", "Pürüzsüz (G2)")
 
 # kısıt araçları: araç -> (kısıt türü, seçim sırası kodları)
 PICK = {
@@ -49,7 +63,13 @@ PICK = {
     "POINT_ON": ("point_on", "PE"),
     "MIDPOINT": ("midpoint", "PL"),
     "FIX": ("fix", "P"),
+    "AXIS": ("along_axis", "L"),
+    "ONPLANE": ("on_plane", "P"),
+    "JUNCTION": (None, "P"),
 }
+AXIS_DEG = 3.0      # 3B: çizgi bir eksene bu açıdan yakınsa eksene paralel kabul edilir
+PLANE_NAMES = ("YZ (X'e dik)", "XZ (Y'ye dik)", "XY (Z'ye dik)")
+AXIS_COLORS = ((1.0, 0.25, 0.3, 0.35), (0.45, 0.85, 0.2, 0.35), (0.25, 0.5, 1.0, 0.35))
 
 PASS = {"MIDDLEMOUSE", "WHEELUPMOUSE", "WHEELDOWNMOUSE", "TRACKPADPAN", "TRACKPADZOOM",
         "MOUSEROTATE", "MOUSESMARTZOOM", "NDOF_MOTION"}
@@ -57,7 +77,7 @@ PASS = {"MIDDLEMOUSE", "WHEELUPMOUSE", "WHEELDOWNMOUSE", "TRACKPADPAN", "TRACKPA
 PT_PX = 12          # düğüm yakalama yarıçapı (piksel)
 ENT_PX = 8          # öğe yakalama mesafesi (piksel)
 HV_DEG = 3.0        # çizgi bu açıdan yakınsa yatay / dikey kabul edilir
-TYPE_CHARS = set("0123456789.,-")
+TYPE_CHARS = set("0123456789.,-;")
 UNIT_CHARS = set("mcin")
 
 
@@ -81,21 +101,28 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
         self.rv3d = context.region_data
         self.area = context.area
         self.sk = store.load(self.obj)
+        self.dim3 = self.sk.dim == 3
+        if self.dim3 and store.refresh_externals(self.obj, self.sk):
+            solver.solve(self.sk)                       # kaynaklar değişmişse izle
+            store.save(self.obj, self.sk)
         self.history = [self.sk.to_json()]
         self.redo = []
         self.rev = self.obj.get(store.REV, 0)
         self.tool = "LINE" if not self.sk.entities else "SELECT"
+        self.wp_axis = 2                                # 3B çalışma düzleminin normali (0 X, 1 Y, 2 Z)
+        self.wp_origin = (0.0, 0.0, 0.0)
         self.reset_stage()
         self.selection = set()
         self.hover = None
-        self.cursor = (0.0, 0.0)
+        self.cursor = (0.0,) * self.sk.dim
+        self.raw = self.cursor
         self.mouse = (0, 0)
         self.msg, self.msg_err = "", False
         self.drag_pid = None
         self.show_issues = False
         self.comb = False
         self.refresh_report()
-        if self.align_view:
+        if self.align_view and not self.dim3:          # 3B taslakta kullanıcının görünümü kalır
             self.align()
         draw.EDIT = self
         context.window_manager.modal_handler_add(self)
@@ -103,11 +130,10 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
         return {"RUNNING_MODAL"}
 
     def reset_stage(self):
-        # Aracın bu aşamada koyduğu ama hiçbir öğeye bağlanmamış düğümler silinir
-        # (ör. çizginin ilk tıklaması Esc ile iptal edildi).
+        # Aracın bu aşamada koyduğu ama hiçbir öğeye bağlanmamış düğümler, koyarken eklenen
+        # kısıtlarıyla (dış bağ gibi) birlikte silinir (ör. ilk tıklama Esc ile iptal edildi).
         for pid in getattr(self, "stage_new", ()):
-            if pid in self.sk.points and not self.sk.users_of_point(pid) \
-                    and not self.sk.constraints_of(pid):
+            if pid in self.sk.points and not self.sk.users_of_point(pid):
                 self.sk.delete_point(pid)
         self.stage_new = set()
         self.stage = []         # aracın seçtiği noktalar (düğüm kimlikleri)
@@ -146,17 +172,30 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
     def screen(self, xy):
         return view3d_utils.location_3d_to_region_2d(self.region, self.rv3d, self.world(xy))
 
+    def anchor(self):
+        """3B çalışma düzleminin geçtiği nokta: sürüklenen düğüm, son konan nokta ya da
+        son kullanılan yer."""
+        if self.drag_pid is not None:
+            return tuple(self.sk.points[self.drag_pid])
+        if self.stage and self.stage[-1] in self.sk.points:
+            return tuple(self.sk.points[self.stage[-1]])
+        return self.wp_origin
+
     def mouse_to_sketch(self, mx, my):
         o = view3d_utils.region_2d_to_origin_3d(self.region, self.rv3d, (mx, my))
         d = view3d_utils.region_2d_to_vector_3d(self.region, self.rv3d, (mx, my))
         fr = self.fr
-        n = fr.col[2].xyz
-        p0 = fr.translation
+        if self.dim3:
+            n = fr.to_3x3() @ Vector([1.0 if i == self.wp_axis else 0.0 for i in range(3)])
+            p0 = self.world(self.anchor())
+        else:
+            n = fr.col[2].xyz
+            p0 = fr.translation
         den = d.dot(n)
-        if abs(den) < 1e-12:
-            return self.cursor
+        if abs(den) < 1e-9:
+            return self.raw
         t = (p0 - o).dot(n) / den
-        return store.to_sketch(self.obj, o + d * t, self.k, fr)
+        return store.to_sketch(self.obj, o + d * t, self.k, fr, self.sk.dim)
 
     def refresh_report(self):
         self.report_ = rules.check(self.sk)
@@ -195,13 +234,18 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
         self.msg, self.msg_err = message, err
 
     def align(self):
-        rot = self.fr.to_quaternion()
-        self.rv3d.view_rotation = rot
-        self.rv3d.view_perspective = "ORTHO"
+        """2B: görünümü taslak düzlemine çevirir. 3B: görünümü çalışma düzlemine dik çevirir."""
+        if self.dim3:
+            e = [(0.5, 0.5, 0.5, 0.5), (0.7071, 0.7071, 0, 0), (1, 0, 0, 0)][self.wp_axis]
+            from mathutils import Quaternion
+            self.rv3d.view_rotation = self.fr.to_quaternion() @ Quaternion(e)
+        else:
+            self.rv3d.view_rotation = self.fr.to_quaternion()
+            self.rv3d.view_perspective = "ORTHO"
         if self.sk.points:
-            xs = [p[0] for p in self.sk.points.values()]
-            ys = [p[1] for p in self.sk.points.values()]
-            self.rv3d.view_location = self.world(((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2))
+            pts = list(self.sk.points.values())
+            mid = tuple((min(c) + max(c)) / 2 for c in zip(*pts))
+            self.rv3d.view_location = self.world(mid)
         else:
             self.rv3d.view_location = self.fr.translation
 
@@ -215,12 +259,21 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
             text += f" · {errs} kural hatası"
         if self.msg:
             text += f" · {self.msg}"
+        if self.dim3:
+            text += f" · çalışma düzlemi {PLANE_NAMES[self.wp_axis]}"
         if self.area:
             self.area.header_text_set(text)
-        context.workspace.status_text_set(
-            "W Seç · L Çizgi · O Daire · A Yay · S CV spline · I Geçen spline · D Ölçü · "
-            "H Y/D · P Paralel · U Dik · E Eşit · T Teğet · Shift+T G2 · K Üzerinde · M Orta · "
-            "F Sabitle · G Yardımcı · C Tarak · X Sil · B Görünüm · Enter Bitir · Esc Çık")
+        if self.dim3:
+            keys = ("W Seç · L Çizgi · S CV spline · I Geçen spline · Shift+X/Y/Z Çalışma düzlemi · "
+                    "x;y;z yaz: koordinat · D Ölçü · H Eksene paralel · Q Düzlem üstünde · "
+                    "P Paralel · U Dik · E Eşit · T Teğet · Shift+T G2 · J Birleşim · K Üzerinde · "
+                    "M Orta · F Sabitle · G Yardımcı · C Tarak · X Sil · Enter Bitir · Esc Çık")
+        else:
+            keys = ("W Seç · L Çizgi · O Daire · A Yay · S CV spline · I Geçen spline · D Ölçü · "
+                    "H Y/D · P Paralel · U Dik · E Eşit · T Teğet · Shift+T G2 · J Birleşim · "
+                    "K Üzerinde · M Orta · F Sabitle · G Yardımcı · C Tarak · X Sil · B Görünüm · "
+                    "Enter Bitir · Esc Çık")
+        context.workspace.status_text_set(keys)
 
     # ------------------------------------------------------------------ yakalama
     def hit(self, mx, my, want="any", exclude=()):
@@ -241,17 +294,62 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
         if want in ("any", "E"):
             bd = ENT_PX
             for eid in self.sk.entities:
-                pr = geom.primitive(self.sk, eid)
-                pts = [self.screen(p) for p in geom.sample(pr, 48)]
-                for a, b in zip(pts, pts[1:]):
-                    if a is None or b is None:
-                        continue
-                    d = _seg_dist(mx, my, a, b)
-                    if d < bd:
-                        best, bd = ("E", eid), d
+                pts = [self.screen(p) for p in draw.entity_pts(self.sk, eid, 48)]
+                d = _poly_dist(mx, my, pts)
+                if d < bd:
+                    best, bd = ("E", eid), d
         return best
 
+    def hit_external(self, mx, my):
+        """3B taslakta başka taslakların düğüm ve eğrileri: ("XP", obje, düğüm) / ("XE", obje, öğe)."""
+        best, bd = None, PT_PX
+        others = [o for o in bpy.context.scene.objects
+                  if o != self.obj and store.is_sketch(o) and o.visible_get()]
+        k = self.k
+        for o in others:
+            sk = draw._cached(o)
+            fr = store.frame(o)
+            inner = {p for e in sk.entities.values() if e["type"] == "spline" for p in e["p"][1:-1]}
+            for pid, xy in sk.points.items():
+                if pid in inner:
+                    continue
+                s = view3d_utils.location_3d_to_region_2d(
+                    self.region, self.rv3d, store.to_world(o, xy, k, fr))
+                if s is not None and math.hypot(s.x - mx, s.y - my) < bd:
+                    best, bd = ("XP", o.name, pid), math.hypot(s.x - mx, s.y - my)
+        if best:
+            return best
+        bd = ENT_PX
+        for o in others:
+            sk = draw._cached(o)
+            fr = store.frame(o)
+            for eid in sk.entities:
+                pts = [view3d_utils.location_3d_to_region_2d(
+                    self.region, self.rv3d, store.to_world(o, p, k, fr))
+                    for p in draw.entity_pts(sk, eid, 48)]
+                d = _poly_dist(mx, my, pts)
+                if d < bd:
+                    best, bd = ("XE", o.name, eid), d
+        return best
+
+    def external_target(self, hover, raw):
+        """Dış yakalamanın bu taslaktaki konumu ve kısıtı: (konum, kısıt türü, değer, ek)."""
+        src = bpy.data.objects.get(hover[1])
+        if hover[0] == "XP":
+            val = store.ext_point(self.obj, src, hover[2])
+            return tuple(val), "ext_point", val, {"src": [hover[1], hover[2]]}
+        from ..core import constraints3d
+        cur = store.ext_curve(self.obj, src, hover[2])
+        q, _ = constraints3d.closest_on(cur, raw)
+        return tuple(q), "ext_on", None, {"curve": cur, "src": [hover[1], hover[2]]}
+
     def nearest_on(self, eid, xy):
+        if self.dim3:
+            e = self.sk.entities[eid]
+            from ..core import constraints3d
+            cur = {"kind": e["type"], "pts": [self.sk.points[p] for p in e["p"]],
+                   "degree": e.get("degree", 3)}
+            return constraints3d.closest_on(cur, xy)[0]
         return geom.nearest_point(self.sk, eid, xy)
 
     def update_cursor(self, mx, my):
@@ -269,10 +367,25 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
         self.hover = self.hit(mx, my, "any", exclude)
         if self.tool == "SELECT":
             return
+        if self.dim3 and (self.hover is None or self.hover[0] == "E"):
+            ext = self.hit_external(mx, my)
+            if ext and (self.hover is None or ext[0] == "XP"):
+                self.hover = ext
         if self.hover and self.hover[0] == "P":
             self.cursor = tuple(self.sk.points[self.hover[1]])
         elif self.hover and self.hover[0] == "E":
             self.cursor = self.nearest_on(self.hover[1], raw)
+        elif self.hover and self.hover[0] in ("XP", "XE"):
+            self.cursor = self.external_target(self.hover, raw)[0]
+        elif self.dim3 and self.tool == "LINE" and self.stage:
+            s = self.sk.points[self.stage[0]]
+            d = [r - q for r, q in zip(raw, s)]
+            n = math.sqrt(sum(c * c for c in d))
+            if n > 1e-9:
+                i = max(range(3), key=lambda j: abs(d[j]))
+                if math.degrees(math.acos(min(1.0, abs(d[i]) / n))) < AXIS_DEG:
+                    self.cursor = tuple(s[j] + (d[j] if j == i else 0.0) for j in range(3))
+                    self.hv = "xyz"[i]
         elif self.tool == "LINE" and self.stage:
             s = self.sk.points[self.stage[0]]
             dx, dy = raw[0] - s[0], raw[1] - s[1]
@@ -383,10 +496,10 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
                 return True
             return "EXIT"
         if t in ("RET", "NUMPAD_ENTER"):
+            if self.typed or self.dim:                  # önce yazılan değer uygulanır
+                return self.apply_typed()
             if self.tool in SPLINE_TOOLS and self.stage:
                 return self.finish_spline()
-            if self.typed or self.dim:
-                return self.apply_typed()
             rep = rules.check(self.sk)
             if not rep.can_finish:
                 self.refresh_report()
@@ -405,6 +518,13 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
                 self.load_state(self.history[-1])
                 self.say("Geri al")
             return True
+        if self.dim3 and t in ("X", "Y", "Z") and event.shift and not event.ctrl:
+            self.wp_axis = "XYZ".index(t)
+            if not self.stage and self.hover and self.hover[0] == "P":
+                self.wp_origin = tuple(self.sk.points[self.hover[1]])
+            self.say(f"Çalışma düzlemi: {PLANE_NAMES[self.wp_axis]}")
+            self.update_cursor(mx, my)
+            return True
         if t in ("X", "DEL") and not event.ctrl:
             return self.delete()
         if t == "B" and not event.ctrl:
@@ -415,12 +535,13 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
             self.say("Eğrilik tarağı " + ("açık" if self.comb else "kapalı"))
             return True
         shift_tool = "SMOOTH" if t == "T" and event.shift and not event.ctrl else None
-        if shift_tool or (t in KEYS and not (event.ctrl or event.alt or event.shift)):
+        key_tool = None if (event.ctrl or event.alt or event.shift) else \
+            tool_for_key(t, self.dim3)
+        if shift_tool or key_tool:
             if self.typed:
                 return True
             self.reset_stage()
-            self.tool = shift_tool or KEYS[t]
-            self.reset_stage()
+            self.tool = shift_tool or key_tool
             self.say("")
             self.update_cursor(mx, my)
             return True
@@ -429,6 +550,8 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
     def accepts_typing(self):
         if self.dim:
             return True
+        if self.dim3 and self.tool in ("LINE", "SPLINE", "FITSPLINE"):
+            return True                          # x;y;z koordinatı ya da uzunluk
         return (self.tool == "LINE" and len(self.stage) == 1) or \
                (self.tool == "CIRCLE" and len(self.stage) == 1) or \
                (self.tool == "ARC" and len(self.stage) == 1)
@@ -465,19 +588,51 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
                 e["cons"] = not e.get("cons")
                 self.commit("Yardımcı geometri" if e["cons"] else "Normal geometri")
             return True
+        if tool == "JUNCTION":
+            return self.click_junction()
         if tool in PICK:
             return self.click_pick()
         return True
 
     def place(self):
-        """İmlecin yerine düğüm koyar ya da yakalanan düğümü döndürür."""
+        """İmlecin yerine düğüm koyar ya da yakalanan düğümü döndürür. Başka bir taslağın
+        düğüm ya da eğrisine yakalandıysa yeni düğüm ona dış bağla bağlanır."""
         if self.hover and self.hover[0] == "P":
             return self.hover[1]
         pid = self.sk.add_point(*self.cursor)
         self.stage_new.add(pid)
         if self.hover and self.hover[0] == "E":
             self.pending.append((pid, self.hover[1]))
+        elif self.hover and self.hover[0] in ("XP", "XE"):
+            _, ctype, value, extra = self.external_target(self.hover, self.raw)
+            r = solver.try_add(self.sk, ctype, [pid], value, **extra)
+            if not r.ok:
+                self.say(r.message, True)
+        if self.dim3:
+            self.wp_origin = tuple(self.sk.points[pid])
         return pid
+
+    def click_junction(self):
+        """Düğümde birleşen iki eğrinin sürekliliğini sırayla değiştirir: yok → G0 → G1 → G2."""
+        if not self.hover or self.hover[0] != "P":
+            return True
+        pid = self.hover[1]
+        ends = [e for e in self.sk.entities if pid in self.sk.end_points(e)
+                and not self.sk.entities[e].get("cons")]
+        if len(ends) != 2:
+            self.say("Birleşim: tam iki eğrinin buluştuğu bir düğüm seçin", True)
+            return True
+        a, b = ends
+        cur = solver.junction_level(self.sk, a, b)
+        order = [None, 0, 1, 2]
+        for step in range(1, 4):                 # olmayan seviyeyi (ör. iki çizgide G2) atla
+            nxt = order[(order.index(cur) + step) % 4]
+            r = solver.set_junction(self.sk, a, b, nxt)
+            if r.ok:
+                self.commit("Birleşim: " + ("bildirim yok" if nxt is None else LEVELS[nxt]))
+                return True
+        self.say(r.message, True)
+        return True
 
     def click_spline(self):
         """Her tık bir nokta ekler. Var olan bir düğüme tık (ilk nokta hariç) spline'ı orada
@@ -487,13 +642,11 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
                 return True
             self.stage.append(self.hover[1])
             return self.finish_spline()
-        if self.stage:                       # ara noktalar başka öğeye yapışmaz
-            self.hover = None if self.tool == "SPLINE" else self.hover
-            pid = self.sk.add_point(*(self.raw if self.tool == "SPLINE" else self.cursor))
-            self.stage_new.add(pid)
-            if self.tool == "FITSPLINE" and self.hover and self.hover[0] == "E":
-                self.pending.append((pid, self.hover[1]))
-            self.stage.append(pid)
+        if self.stage:
+            if self.tool == "SPLINE":            # CV'ler eğri üzerinde değil: hiçbir şeye yapışmaz
+                self.hover = None
+                self.cursor = self.raw
+            self.stage.append(self.place())
             return True
         self.stage = [self.place()]
         return True
@@ -543,15 +696,17 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
             return True
         if length is not None:
             s = self.sk.points[start]
-            dx, dy = self.cursor[0] - s[0], self.cursor[1] - s[1]
-            n = math.hypot(dx, dy) or 1.0
-            self.cursor = (s[0] + dx / n * length, s[1] + dy / n * length)
+            d = [c - q for c, q in zip(self.cursor, s)]
+            n = math.sqrt(sum(c * c for c in d)) or 1.0
+            self.cursor = tuple(q + c / n * length for q, c in zip(s, d))
             self.hover = None
         closing = self.hover is not None and self.hover[0] == "P"
         end = self.place()
         line = self.sk.add_line(start, end)
         self.apply_pending()
-        if self.hv:
+        if self.hv and self.dim3:
+            self.auto("along_axis", [line], self.hv)
+        elif self.hv:
             self.auto(self.hv, [line])
         if length is not None:
             self.auto("length", [line], length)
@@ -630,8 +785,12 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
             ctype = {"line": "length", "circle": "diameter", "arc": "radius"}[e["type"]]
             existing = next((cid for cid, c in self.sk.constraints.items()
                              if c["type"] == ctype and c["refs"] == [ref]), None)
-            pr = geom.primitive(self.sk, ref)
-            cur = geom.length(pr) if ctype == "length" else (2 * pr[2] if ctype == "diameter" else pr[2])
+            if self.dim3:
+                cur = math.dist(*(self.sk.points[p] for p in e["p"]))
+            else:
+                pr = geom.primitive(self.sk, ref)
+                cur = geom.length(pr) if ctype == "length" else \
+                    (2 * pr[2] if ctype == "diameter" else pr[2])
             self.dim = (ctype, [ref], existing, {})
             self.typed = store.fmt(cur)[:-3]
             self.say(f"{C.label(ctype)}: değeri yazıp Enter'a basın")
@@ -646,7 +805,9 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
                 return True
             pa, pb = self.sk.points[a], self.sk.points[b]
             dx, dy = pb[0] - pa[0], pb[1] - pa[1]
-            if event.shift:
+            if self.dim3:
+                ctype, extra, cur = "distance", {}, math.dist(pa, pb)
+            elif event.shift:
                 ctype = "hdistance" if abs(dx) >= abs(dy) else "vdistance"
                 d = dx if ctype == "hdistance" else dy
                 extra = {"sign": 1.0 if d >= 0 else -1.0}
@@ -680,6 +841,24 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
                 self.commit(f"{C.label(ctype)} = {store.fmt(val)}")
             else:
                 self.say(r.message, True)
+            return True
+        if self.dim3 and ";" in self.typed:          # mutlak koordinat: x;y;z
+            parts = [store.parse(p) if p.strip() else 0.0 for p in self.typed.split(";")]
+            parts = [p if p is not None else None for p in (parts + [0.0, 0.0])[:3]]
+            self.typed = ""
+            if None in parts:
+                self.say("Koordinatı x;y;z biçiminde yazın (ör. 10;0;25)", True)
+                return True
+            self.cursor = self.raw = tuple(parts)
+            self.hover, self.hv = None, None
+            if self.tool == "LINE":
+                return self.click_line()
+            if self.tool in SPLINE_TOOLS:
+                if not self.stage:
+                    self.stage = [self.place()]
+                    return True
+                self.stage.append(self.place())
+                return True
             return True
         if val is None:
             self.say("Geçerli bir ölçü yazın", True)
@@ -718,6 +897,12 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
             ctype = "horizontal" if abs(b[0] - a[0]) >= abs(b[1] - a[1]) else "vertical"
         elif ctype == "fix":
             value = list(self.sk.points[refs[0]])
+        elif ctype == "along_axis":
+            a, b = (self.sk.points[p] for p in self.sk.entities[refs[0]]["p"])
+            value = "xyz"[max(range(3), key=lambda i: abs(b[i] - a[i]))]
+        elif ctype == "on_plane":
+            extra["axis"] = self.wp_axis
+            value = self.sk.points[refs[0]][self.wp_axis]
         elif ctype == "tangent":
             types = [self.sk.entities[r]["type"] for r in refs]
             if "line" not in types:
@@ -735,7 +920,7 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
 
     def delete(self):
         target = self.hover or (next(iter(self.selection)) if self.selection else None)
-        if not target:
+        if not target or target[0] not in ("P", "E"):
             return True
         kind, ref = target
         if kind == "E" and ref in self.sk.entities:
@@ -791,25 +976,74 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
                 pts = [self.world(self.sk.points[p]) for p in e["p"]]
                 hull.extend(draw.polyline_pairs(pts))
         draw.lines(hull, draw.HULL, 1.0)
+        if self.dim3:
+            self.draw_workplane()
+            self.draw_external_hover()
         if self.comb:
             self.draw_comb()
         self.draw_preview()
 
+    def draw_workplane(self):
+        """3B çalışma düzlemi: bağ noktası çevresinde eksen renginde ızgara."""
+        a = self.anchor()
+        i = self.wp_axis
+        u, w = [j for j in range(3) if j != i]
+        half = max(self.rv3d.view_distance * self.k * 0.25, 1.0)
+        step = half / 5
+        segs = []
+        for n in range(-5, 6):
+            for along, across in ((u, w), (w, u)):
+                p, q = list(a), list(a)
+                p[along] += n * step
+                q[along] += n * step
+                p[across] -= half
+                q[across] += half
+                segs.extend((self.world(p), self.world(q)))
+        draw.lines(segs, AXIS_COLORS[i], 1.0)
+
+    def draw_external_hover(self):
+        h = self.hover
+        if not h or h[0] not in ("XP", "XE"):
+            return
+        src = bpy.data.objects.get(h[1])
+        if src is None:
+            return
+        sk = draw._cached(src)
+        if h[0] == "XP" and h[2] in sk.points:
+            draw.points([store.to_world(src, sk.points[h[2]])], draw.HOVER, 12)
+        elif h[0] == "XE" and h[2] in sk.entities:
+            w = draw.entity_world(src, sk, h[2], self.k, store.frame(src))
+            draw.lines(draw.polyline_pairs(w), draw.HOVER, 3.0)
+            draw.points([self.world(self.cursor)], draw.HOVER, 9)
+
     def draw_comb(self):
-        """Eğrilik tarağı: diş boyu eğrilikle orantılı, en uzun diş taslak boyutunun %15'i."""
-        combs = {eid: geom.comb(self.sk, eid) for eid in self.sk.entities}
-        kmax = max((abs(k) for c in combs.values() for _, _, k in c), default=0.0)
+        """Eğrilik tarağı: diş boyu eğrilikle orantılı, en uzun diş taslak boyutunun %15'i.
+        Diş, eğrilik merkezinin karşı yönüne çizilir (2B'de işaretli, 3B'de eğrilik vektörü)."""
+        from ..core import nurbs
+        combs = {}
+        for eid, e in self.sk.entities.items():
+            if not self.dim3:
+                combs[eid] = [(p, tuple(-c * kv for c in n)) for p, n, kv in
+                              geom.comb(self.sk, eid)]
+            elif e["type"] in SPLINE_TOOLS.values():
+                cv = nurbs.make_curve(e["type"], [self.sk.points[p] for p in e["p"]],
+                                      e.get("degree", 3))
+                out = []
+                for j in range(81):
+                    p, d1, d2 = cv.ders(j / 80, 2)
+                    out.append((p, tuple(-c for c in nurbs.curvature_vector(d1, d2))))
+                combs[eid] = out
+        kmax = max((nurbs.norm(v) for c in combs.values() for _, v in c), default=0.0)
         if kmax < 1e-12 or not self.sk.points:
             return
-        xs = [p[0] for p in self.sk.points.values()]
-        ys = [p[1] for p in self.sk.points.values()]
-        size = math.hypot(max(xs) - min(xs), max(ys) - min(ys)) or 1.0
+        pts = list(self.sk.points.values())
+        size = math.sqrt(sum((max(c) - min(c)) ** 2 for c in zip(*pts))) or 1.0
         scale = 0.15 * size / kmax
         teeth, env = [], []
         for samples in combs.values():
             tips = []
-            for p, n, kv in samples:
-                tip = (p[0] - n[0] * kv * scale, p[1] - n[1] * kv * scale)
+            for p, v in samples:
+                tip = tuple(a + b * scale for a, b in zip(p, v))
                 teeth.extend((self.world(p), self.world(tip)))
                 tips.append(self.world(tip))
             env.extend(draw.polyline_pairs(tips))
@@ -834,10 +1068,10 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
         cur = self.cursor
         val = self.typed_value()
         if self.tool == "LINE":
-            if val:
-                dx, dy = cur[0] - c[0], cur[1] - c[1]
-                n = math.hypot(dx, dy) or 1.0
-                cur = (c[0] + dx / n * val, c[1] + dy / n * val)
+            if val and ";" not in self.typed:
+                d = [a - b for a, b in zip(cur, c)]
+                n = math.sqrt(sum(x * x for x in d)) or 1.0
+                cur = tuple(b + x / n * val for b, x in zip(c, d))
             draw.lines([self.world(c), self.world(cur)], draw.PREVIEW, 2.0)
             return
         if self.tool == "CIRCLE" or len(self.stage) == 1:
@@ -879,7 +1113,10 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
         if self.typed or self.dim:
             draw.text(mx + 18, my + 18, self.typed + "_", draw.HOVER, 15)
         elif self.hv and self.tool == "LINE":
-            draw.text(mx + 16, my + 14, "Y" if self.hv == "horizontal" else "D", draw.GLYPH, 13)
+            label = {"horizontal": "Y", "vertical": "D"}.get(self.hv, "∥" + self.hv.upper())
+            draw.text(mx + 16, my + 14, label, draw.GLYPH, 13)
+        elif self.hover and self.hover[0] in ("XP", "XE"):
+            draw.text(mx + 16, my + 14, "@ " + self.hover[1], draw.HOVER, 12)
         x0, y = 80, 70                          # sol alt: Blender'ın kendi yazılarından uzak
         dof = self.an.dof
         head = "Tam kısıtlı" if dof == 0 and self.sk.entities else f"DOF {dof}"
@@ -896,6 +1133,15 @@ def _seg_dist(px, py, a, b):
     L2 = dx * dx + dy * dy
     t = 0.0 if L2 == 0 else max(0.0, min(1.0, ((px - a.x) * dx + (py - a.y) * dy) / L2))
     return math.hypot(a.x + t * dx - px, a.y + t * dy - py)
+
+
+def _poly_dist(px, py, pts):
+    """Ekrandaki çoklu çizgiye piksel uzaklığı (görünmeyen noktalar atlanır)."""
+    best = float("inf")
+    for a, b in zip(pts, pts[1:]):
+        if a is not None and b is not None:
+            best = min(best, _seg_dist(px, py, a, b))
+    return best
 
 
 classes = (CRAFTCAD_OT_sketch_edit,)
