@@ -1,5 +1,21 @@
 # Değişiklikler
 
+## 0.2.2 — FluidCAD ikonları, IBM Plex Sans, İlk Harfi Büyük başlıklar
+
+- **İkonlar:** şeritteki ikonların çoğu artık FluidCAD'in ikonları (MIT;
+  `craftcad/icons/fluidcad/LICENSE.txt`). FluidCAD'de karşılığı olmayanlar (G2, birleşim,
+  düzlem üstünde, tarak, zebra, Gauss, bitir, kapat, hizala, sil) kendi çizimimiz, FluidCAD'in
+  renkleriyle (eğri mavisi, kısıt moru, gri).
+- **Yazı tipi:** Blender'ın bütün arayüzü **IBM Plex Sans** (SolidCraft'ın arayüz fontu, SIL OFL
+  1.1; `craftcad/fonts/ibm-plex-sans/OFL.txt`). Düğme / etiket yazısı 600 (yarı kalın), panel
+  başlıkları 700 (kalın). Eklenti tercihlerinden kapatılabilir ve kalınlık ayarlanır; kapatınca
+  ya da eklenti kaldırılınca önceki font ve kalınlıklar geri gelir (değerler dosyaya yedeklenir).
+- Sekme ve grup adları tamamen büyük harf yerine **İlk Harfi Büyük** (Taslak, Oluştur,
+  Taslağı Bitir …).
+- Denendi, alınmadı: şeridi ayrı bir üst alanda büyük düğmelerle göstermek. Blender'da
+  eklentiye ait, serbest yükseklikte ve başka panel karışmayan bir alan türü yok; Özellikler
+  alanı denendi, Blender kendi panellerini de araya katıyor.
+
 ## 0.2.1 — CraftCAD arayüzü: SolidCraft düzeninde üst şerit
 
 - **CraftCAD çalışma alanı:** eklenti açılınca (ve CraftCAD taslağı olan bir dosya açılınca)

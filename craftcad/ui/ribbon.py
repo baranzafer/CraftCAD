@@ -1,7 +1,7 @@
 """CraftCAD çalışma alanı ve üst şerit.
 
-Düzen SolidCraft'ınkidir: üst satırda sekmeler (TASLAK, YÜZEY, İNCELE), altında etkin sekmenin
-grupları; taslak açıkken TASLAĞI BİTİR grubu sağa sabitlenir. Şerit Blender'ın kendi düğmeleriyle
+Düzen SolidCraft'ınkidir: üst satırda sekmeler (Taslak, Yüzey, İncele), altında etkin sekmenin
+grupları; taslak açıkken Taslağı Bitir grubu sağa sabitlenir. Şerit Blender'ın kendi düğmeleriyle
 3B görünümün başlığına ve araç başlığına çizilir: tıklama görünüme (çizime) hiç geçmez.
 
 Şerit yalnızca CraftCAD çalışma alanında görünür; öbür çalışma alanlarında Blender'ın başlığı
@@ -18,9 +18,9 @@ WS = "CraftCAD"
 PROP = "craftcad_workspace"
 VIEWPORT = (46, 52, 64)         # SolidCraft koyu tema viewport_top (sRGB)
 
-TABS = [("SKETCH", "TASLAK", "Taslak çiz, kısıtla, ölçülendir"),
-        ("SURFACE", "YÜZEY", "Eğri ağından yüzey kur"),
-        ("INSPECT", "İNCELE", "Yüzey kalitesi: zebra, eğrilik")]
+TABS = [("SKETCH", "Taslak", "Taslak çiz, kısıtla, ölçülendir"),
+        ("SURFACE", "Yüzey", "Eğri ağından yüzey kur"),
+        ("INSPECT", "İncele", "Yüzey kalitesi: zebra, eğrilik")]
 
 # araç: (şeritteki kısa ad ya da None: yalnız ikon, ikon, açıklama)
 BUTTONS = {
@@ -252,7 +252,7 @@ def draw_tabs(self, context):
         lay.separator(type="LINE")
         lay.label(text=f"Taslak düzenleniyor: {draw.EDIT.obj.name}", icon_value=icons.get("edit"))
         lay.separator_spacer()
-        row = _group(lay, "TASLAĞI BİTİR", first=True)     # SolidCraft'ta olduğu gibi sağda sabit
+        row = _group(lay, "Taslağı Bitir", first=True)     # SolidCraft'ta olduğu gibi sağda sabit
         row.scale_x = 1.2
         row.operator("craftcad.edit_exit", text="Bitir", icon_value=icons.get("finish")).done = True
         row.operator("craftcad.edit_exit", text="Kapat", icon_value=icons.get("close")).done = False
@@ -283,11 +283,11 @@ def _sketch_tab(lay, context):
     e = draw.EDIT
     dim3 = _dim3(context)
     if e is None:
-        row = _group(lay, "YENİ TASLAK", first=True)
+        row = _group(lay, "Yeni Taslak", first=True)
         for plane, ico in (("XY", "sketch_xy"), ("XZ", "sketch_xz"), ("YZ", "sketch_yz")):
             row.operator("craftcad.new_sketch", text=plane, icon_value=icons.get(ico)).plane = plane
         row.operator("craftcad.new_sketch", text="3B", icon_value=icons.get("sketch_3d")).plane = "3D"
-        row = _group(lay, "TASLAK")
+        row = _group(lay, "Taslak")
         row.operator("craftcad.sketch_edit", text="Düzenle", icon_value=icons.get("edit"))
         row.operator("craftcad.finish", text="Bitir", icon_value=icons.get("finish"))
         lay.separator(type="LINE")
@@ -295,37 +295,37 @@ def _sketch_tab(lay, context):
         cap.active = False
         cap.label(text="Çizim ve kısıt araçları taslak düzenlenirken burada açılır")
         return
-    row = _group(lay, "OLUŞTUR", first=True)
+    row = _group(lay, "Oluştur", first=True)
     for name in CREATE:
         _tool(row, name, dim3)
-    row = _group(lay, "DEĞİŞTİR")
+    row = _group(lay, "Değiştir")
     for name in MODIFY:
         _tool(row, name, dim3)
     row.operator("craftcad.edit_cmd", text="", icon_value=icons.get("delete")).cmd = "DELETE"
-    row = _group(lay, "KISITLA")
+    row = _group(lay, "Kısıtla")
     for name in CONSTRAIN:
         _tool(row, name, dim3)
-    row = _group(lay, "İNCELE")
+    row = _group(lay, "İncele")
     row.operator("craftcad.edit_cmd", text="", icon_value=icons.get("comb"),
                  depress=e is not None and e.comb).cmd = "COMB"
     row.operator("craftcad.edit_cmd", text="", icon_value=icons.get("look_at")).cmd = "ALIGN"
 
 
 def _surface_tab(lay, context):
-    row = _group(lay, "AĞ", first=True)
+    row = _group(lay, "Ağ", first=True)
     row.operator("craftcad.surface_pick", text="Eğri Seçerek Yüzey",
                  icon_value=icons.get("surface_pick"))
     row.operator("craftcad.surface_network", text="Ağdan Yüzey",
                  icon_value=icons.get("surface_net"))
-    row = _group(lay, "YÜZEY")
+    row = _group(lay, "Yüzey")
     row.operator("craftcad.surface_rebuild", text="Yeniden Kur", icon_value=icons.get("rebuild"))
-    row = _group(lay, "ÖRNEK")
+    row = _group(lay, "Örnek")
     row.operator("craftcad.example_network", text="Örnek Ağ", icon_value=icons.get("example"))
 
 
 def _inspect_tab(lay, context):
     scene = context.scene
-    row = _group(lay, "YÜZEY KALİTESİ", first=True)
+    row = _group(lay, "Yüzey Kalitesi", first=True)
     row.prop(scene, "craftcad_analysis", expand=True)
     if scene.craftcad_analysis == "ZEBRA":
         lay.prop(scene, "craftcad_zebra", text="Şerit")

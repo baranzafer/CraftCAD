@@ -117,7 +117,8 @@ davranışı** referans alınır.
   (sezgi + SolidCraft / Inventor iş akışı) kullanıcıya bildirilir; karar ondan sonra uygulanır.
 - Arayüz SolidCraft düzenindedir: CraftCAD çalışma alanı, üst şerit (sekme → grup → araç),
   bitirme grubu sağda. Şerit Blender düğmeleriyle çizilir; tık çizime geçmez. Renkler SolidCraft
-  koyu tema belirteçleri; ikonlar kendi çizimimiz.
+  koyu tema belirteçleri; ikonlar FluidCAD'den (MIT), eksikler kendi çizimimiz; arayüz fontu IBM
+  Plex Sans (OFL). Başlıklar İlk Harfi Büyük.
 - Davranışlar Inventor / SolidWorks gibi sezgisel. Blender eksen renkleri (X kırmızı, Y yeşil,
   Z mavi). Kısayollar Blender'ınkilerle çakışmaz.
 - Her sürüm: manifestte sürüm artar, `DEGISIKLIKLER.md` güncellenir, `dist/` zip'i yenilenir,

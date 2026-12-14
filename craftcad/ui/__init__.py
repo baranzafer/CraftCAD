@@ -4,7 +4,7 @@ import bpy
 
 from ..core import constraints as C
 from ..core import rules, solver
-from . import draw, edit, ribbon, store, surface, surfpick, surfview
+from . import draw, edit, look, ribbon, store, surface, surfpick, surfview
 
 _report_cache = {}      # obje adı -> (rev, rapor)
 
@@ -212,11 +212,13 @@ def register():
     bpy.types.Scene.craftcad_zebra = bpy.props.FloatProperty(
         name="Şerit sıklığı", default=12.0, min=2.0, max=80.0)
     draw.register()
+    look.register()
     ribbon.register()
 
 
 def unregister():
     ribbon.unregister()
+    look.unregister()
     draw.unregister()
     surfview.clear()
     del bpy.types.Scene.craftcad_analysis

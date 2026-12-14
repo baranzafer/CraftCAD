@@ -1,8 +1,9 @@
 """Şerit ikonlarını üretir: craftcad/icons/<ad>.png (64 × 64, RGBA).
 
-Çizimler CraftCAD'in kendi çizimleridir. Renkler SolidCraft'ın koyu tema ikon rampalarından
-alınmıştır (crates/color/inputs/palette.toml, MIT OR Apache-2.0): taslak yeşili, kısıt kırmızısı,
-yardımcı geometri turuncusu, yüzey kahvesi, arka plan üstü çizgi rengi.
+Şeritteki ikonların çoğu FluidCAD'den gelir (craftcad/icons/fluidcad/, MIT). Burada yalnızca
+FluidCAD'de karşılığı olmayanlar (G2, birleşim, tarak, zebra, bitir …) çizilir. Renkler
+FluidCAD ikonlarından ölçülmüştür, takım tutarlı görünsün diye: eğri mavisi, kısıt moru, gri
+çizgi, açık yüz.
 
 Kullanım (Blender'ın Python'u ile):
     python -I devkit/tools/make_icons.py
@@ -21,26 +22,26 @@ OUT = ROOT / "craftcad" / "icons"
 N = 64              # ikon ızgarası
 SS = 4              # alt örnekleme
 
-# SolidCraft koyu tema ikon rolleri
-LINE = "#dbe4ee"            # arka plan üstündeki çizgi
-GUIDE = "#8093a4"           # kılavuz, kontrol çokgeni
-PASSIVE = "#6d81a2"         # edilgen yüz
-SK = "#3a965e"              # taslak (active-2: koyu başlıkta okunur)
-SK_FACE = "#7ab792"
-CON = "#c27267"             # kısıt
-CON_STRONG = "#c16358"
-CONS = "#ad7023"            # yardımcı geometri
-SURF = "#bd750d"            # yüzey
-SURF_FACE = "#cc9362"
-BLUE = "#3287d1"            # etkin mavi
-BLUE_FACE = "#4ea1dc"
+# FluidCAD ikon renkleri
+LINE = "#98a1ab"            # gri çizgi (edilgen eğri, çerçeve)
+GUIDE = "#98a1ab"           # kılavuz, kontrol çokgeni
+PASSIVE = "#98a1ab"         # edilgen yüz kenarı
+SK = "#4da4de"              # eğri mavisi
+SK_FACE = "#4da4de"
+CON = "#6b5ace"             # kısıt moru
+CON_STRONG = "#6b5ace"
+CONS = "#98a1ab"            # yardımcı geometri (kesikli gri)
+SURF = "#4da4de"            # yüzey kenarı
+SURF_FACE = "#e6e8e8"       # açık yüz
+BLUE = "#4da4de"
+BLUE_FACE = "#4da4de"
 COMB_T = "#ffa03c"          # eğrilik tarağı dişleri
 COMB_E = "#c382ff"          # tarak zarfı
 OK = "#60cc74"
 ERR = "#f06460"
 
-W = 5.0                     # ana çizgi kalınlığı (64 ızgarada)
-WT = 3.5                    # ince çizgi
+W = 4.0                     # ana çizgi kalınlığı (64 ızgarada)
+WT = 3.0                    # ince çizgi
 
 
 def rgb(h):
