@@ -54,7 +54,7 @@ belirsizdir (G1 mi kırık mı?). Daha çok kırılan birleşim açık bir köş
 
 ### Ağ kuralları (yüzey kapısı)
 
-N1–N13: `DEGISIKLIKLER.md` 0.1.0 ve `core/network.py`. Özet: kaynaklar bitmiş, eğriler iki
+N1–N14: `DEGISIKLIKLER.md` 0.1.0 / 0.2.0 ve `core/network.py`. Özet: kaynaklar bitmiş, eğriler iki
 aileye ayrılır, her u eğrisi her v eğrisini bir düğümde tam bir kez keser, sıra tutarlı, uçlar
 sınır eğrilerinde, kesişimde eğriler teğet değil.
 
@@ -62,6 +62,11 @@ Ortak uçta süreklilik: iki öğe de uçtan içeri parametrelendiğinde teğetl
 (Teğet, G1); G2'de ayrıca işaretli eğrilikler toplamı sıfırdır (eğrilik vektörü aynı).
 
 Yardımcı (construction) öğeler E4 / E5 / W2 dışında tutulur.
+
+N15 (komşuya uydurma, 0.3.0): bir yamanın kenarı komşusuna G1 / G2 ile uydurulacaksa kenarı kesen
+ağ eğrileri düğümde komşuya zaten teğettir (G2'de eğriliği de uyar). Bu, çizimde devam eğrisiyle
+G1 / G2 bildirilerek sağlanır. Uydurma (`core/match.py`) ağ eğrilerinde sıfır olan bir şerit
+düzeltmesidir; yüzey eğriden asla sapmaz.
 
 ## 3. Kısıt çözücü
 
@@ -100,7 +105,7 @@ craftcad/
 | **0.1.0** | Ağ denetleyici; Coons ve Gordon yüzeyi; süreklilik raporu | Alan ve kenar değerleri SolidCraft ile tolerans içinde |
 | **0.2.0** | Eğri seçerek yüzey; zebra, Gauss / ortalama eğrilik; yamalar arası kenar sürekliliği ölçümü | Ortak kenarın G0 / G1 / G2'si sayıyla ve renkle |
 | **0.2.1–0.2.6** | Taslak araçları araç satırında; düğüm taşıma gizmosu (eksen okları, düzlem kutusu); görünür araç durumu ve sonraki tık ipucu | Hangi aracın seçili olduğu ve sonraki tıkın ne yapacağı her an görünür; şerit tıkı çizime geçmez |
-| 0.3.0 | Yamalar arası G1 / G2'yi kurma (komşu yamaya teğet / eğrilik koşullu Gordon) | Ortak kenar G2, zebra kırılmadan |
+| **0.3.0** | Yamalar arası G1 / G2'yi kurma (komşu yamaya teğet / eğrilik koşullu Gordon) | Ortak kenar G2, zebra kırılmadan |
 | 0.4.0 | Dikme ile katı (kapalı kabuk); raylı loft | Hacim SolidCraft ile tolerans içinde |
 
 ## 6. Doğruluk hakemi: SolidCraft

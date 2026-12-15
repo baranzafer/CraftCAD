@@ -5,6 +5,8 @@
   yalnızca gösterimdir; normaller kesin yüzeyden gelir.
 - Kaynak taslaklardan biri değişip yeniden bitirilince yüzey kendiliğinden yeniden kurulur. Ağ
   kapısından geçemezse eski geometri kalır, durum ve sebep panelde gösterilir.
+- Bir kenar komşu yamaya G1 / G2 ile uydurulabilir (`match`: kenar -> komşu yüzey ve seviye).
+  Komşu yeniden kurulunca ona uyan yamalar da yeniden kurulur; döngüye izin verilmez.
 """
 
 import json
@@ -12,7 +14,8 @@ import json
 import bpy
 import numpy as np
 
-from ..core import analysis, network
+from ..core import analysis, match, network
+from ..core.rules import Issue
 from ..core import surface as S
 from ..core.model import Sketch
 from . import store
@@ -47,8 +50,9 @@ def sources(names):
     return out, missing
 
 
-def build(names, curves=None):
-    """Ağ kapısı + Gordon. curves: [(taslak, öğe)] (None: taslakların bütün eğrileri).
+def build(names, curves=None, matches=None):
+    """Ağ kapısı + Gordon (+ komşulara uydurma). curves: [(taslak, öğe)] (None: taslakların
+    bütün eğrileri); matches: {kenar: {"surface": ad, "level": 1 | 2}}.
     Dönüş: (core.surface.Result ya da None, [Issue], [mesaj])."""
     srcs, missing = sources(names)
     if missing:
@@ -60,7 +64,57 @@ def build(names, curves=None):
     res = S.gordon(net)
     if not res.ok:
         return res, [], [res.message]
+    if matches:
+        conds, msgs = _conds(res, matches)
+        if msgs:
+            res.ok = False
+            return res, [], msgs
+        match.match(res, conds)
+        if not res.ok:
+            issues = [Issue("N15", "error", m, [p]) for p, m in getattr(res, "issues", [])]
+            return res, issues, [i.message for i in issues] or [res.message]
     return res, [], []
+
+
+def _conds(res, matches):
+    """Kayıtlı uydurmalar -> core.match.Cond listesi. Dönüş: (koşullar, [hata mesajı])."""
+    conds, msgs = [], []
+    for side, m in sorted(matches.items()):
+        other = bpy.data.objects.get(m["surface"])
+        d = data(other) if is_surface(other) else {}
+        if not d.get("nurbs") or d.get("status") != "ok":
+            msgs.append(f"{side}: komşu yama {m['surface']} yok ya da kurulamamış")
+            continue
+        aside = next((sa for sb, sa in analysis.shared_sides(res.sides, d.get("sides", {}))
+                      if sb == side), None)
+        if aside is None:
+            msgs.append(f"{side}: {m['surface']} ile ortak kenar kalmadı")
+            continue
+        conds.append(match.Cond(side, S.TensorSurface.from_dict(d["nurbs"]), aside,
+                                int(m["level"]), m["surface"]))
+    return conds, msgs
+
+
+def dependents(name):
+    """`name` yamasına uydurulmuş yüzeyler."""
+    return [o for o in bpy.data.objects if is_surface(o)
+            and any(m["surface"] == name for m in data(o).get("match", {}).values())]
+
+
+def depends_on(obj_name, other_name):
+    """`obj_name`, uydurma zinciriyle `other_name`'e bağlı mı?"""
+    seen, todo = set(), [obj_name]
+    while todo:
+        n = todo.pop()
+        if n == other_name:
+            return True
+        if n in seen:
+            continue
+        seen.add(n)
+        o = bpy.data.objects.get(n)
+        if is_surface(o):
+            todo += [m["surface"] for m in data(o).get("match", {}).values()]
+    return False
 
 
 def write_mesh(obj, surf):
@@ -114,7 +168,18 @@ def new_surface(context, names, res, curves=None):
     return obj
 
 
-def rebuild(obj):
+def rebuild(obj, _seen=None):
+    """Yüzeyi yeniden kurar; ona uydurulmuş yamaları da (zincirle) yeniden kurar."""
+    seen = set() if _seen is None else _seen
+    seen.add(obj.name)
+    ok = _rebuild_one(obj)
+    for dep in dependents(obj.name):
+        if dep.name not in seen:
+            rebuild(dep, seen)
+    return ok
+
+
+def _rebuild_one(obj):
     d = data(obj)
     names, curves = d.get("sources", []), d.get("curves")
     srcs, missing = sources(names)
@@ -125,7 +190,7 @@ def rebuild(obj):
     if unfinished:
         store_result(obj, names, None, ["Kaynak taslak bitmemiş: " + ", ".join(unfinished)])
         return False
-    res, _, msgs = build(names, curves)
+    res, _, msgs = build(names, curves, d.get("match"))
     store_result(obj, names, res, msgs)
     return bool(res is not None and res.ok)
 
@@ -178,6 +243,42 @@ class CRAFTCAD_OT_surface_rebuild(bpy.types.Operator):
         if not ok:
             self.report({"ERROR"}, "; ".join(data(context.active_object).get("messages", [])))
             return {"CANCELLED"}
+        return {"FINISHED"}
+
+
+class CRAFTCAD_OT_surface_match(bpy.types.Operator):
+    bl_idname = "craftcad.surface_match"
+    bl_label = "Kenar Sürekliliği"
+    bl_description = ("Etkin yamanın bu kenarını komşu yamaya uydurur: Serbest, G1 (teğet) ya da "
+                      "G2 (eğrilik sürekli). Komşu değişmez, bu yama ona uyar. Kenarı kesen ağ "
+                      "eğrileri düğümde komşudaki devamlarıyla G1 / G2 bildirilmiş olmalı")
+    bl_options = {"REGISTER", "UNDO"}
+
+    other: bpy.props.StringProperty()
+    side: bpy.props.StringProperty()
+    level: bpy.props.IntProperty(min=0, max=2)
+
+    @classmethod
+    def poll(cls, context):
+        return is_surface(context.active_object)
+
+    def execute(self, context):
+        obj = context.active_object
+        if self.level and depends_on(self.other, obj.name):
+            self.report({"ERROR"}, f"Döngü: {self.other} zaten bu yamaya uyuyor; iki yama "
+                                   "birbirine uyamaz")
+            return {"CANCELLED"}
+        d = data(obj)
+        m = d.setdefault("match", {})
+        if self.level:
+            m[self.side] = {"surface": self.other, "level": self.level}
+        else:
+            m.pop(self.side, None)
+        obj[KEY] = json.dumps(d)
+        if not rebuild(obj):
+            msgs = data(obj).get("messages", [])
+            LAST["issues"], LAST["msgs"] = [], msgs
+            self.report({"ERROR"}, "Yüzey kurulamadı: " + "; ".join(msgs[:2]))
         return {"FINISHED"}
 
 
@@ -267,6 +368,12 @@ class CRAFTCAD_PT_surface(bpy.types.Panel):
             rb.label(text=f"Kesişimlerde sapma: {r['node_deviation']:.2g} mm")
             rb.label(text=f"Alan: {r['area']:.2f} mm²")
             rb.label(text="İç süreklilik: C2 (eğrilik sürekli)")
+            for m in r.get("match", []):
+                g = "G2" if m["level"] == 2 else "G1"
+                txt = f"Uyum {m['side']} → {m['other']}: {g} · açı {m['angle']:.2g}°"
+                if m["level"] == 2:
+                    txt += f" · eğrilik farkı %{100 * m['rel']:.2g}"
+                rb.label(text=txt, icon="LINKED")
             if not r.get("reparam_c2", True):
                 rb.label(text="Not: düzensiz kesişim aralıkları (C1 yeniden parametreleme)",
                          icon="INFO")
@@ -278,11 +385,19 @@ class CRAFTCAD_PT_surface(bpy.types.Panel):
                 icon = "CHECKMARK" if c["level"] == 2 else ("INFO" if c["level"] == 1 else "ERROR")
                 kb.label(text=f"{other} ({sa} ↔ {sb})", icon=icon)
                 kb.label(text="   " + analysis.fmt_level(c))
+                cur = d.get("match", {}).get(sa, {})
+                lvl = int(cur.get("level", 0)) if cur.get("surface") == other else 0
+                row = kb.row(align=True)
+                row.label(text="   Bu kenar:")
+                for v, txt in ((0, "Serbest"), (1, "G1"), (2, "G2")):
+                    op = row.operator("craftcad.surface_match", text=txt, depress=lvl == v)
+                    op.other, op.side, op.level = other, sa, v
 
 
 classes = (
     CRAFTCAD_OT_surface_network,
     CRAFTCAD_OT_surface_rebuild,
+    CRAFTCAD_OT_surface_match,
     CRAFTCAD_OT_example_network,
     CRAFTCAD_PT_surface,
 )

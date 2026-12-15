@@ -1,5 +1,31 @@
 # Değişiklikler
 
+## 0.3.0 — Yamalar arası G1 / G2
+
+- **Kenar sürekliliği:** Yüzey panelinde "Komşu yamalar" altında, etkin yamanın her ortak kenarı
+  için **Serbest / G1 / G2** seçilir. Komşu değişmez, bu yama ona uyar. Panelde ulaşılan açı ve
+  eğrilik farkı gösterilir ("Uyum u0 → Yüzey: G2 · açı …").
+- **Yöntem, koşullu Gordon:** yama önce serbest Gordon olarak kurulur. Sonra kenarla bir sonraki
+  ağ eğrisi arasındaki şeride düzeltme eklenir: kenardan çıkış yönü komşunun teğet düzlemine
+  oturur (G1); G2'de kenara dik normal eğrilik de komşununkine eşitlenir.
+  - Düzeltme bütün ağ eğrilerinde sıfırdır. Yüzey ağ eğrilerinden yine aynı toleransla geçer;
+    sapma değişmez.
+  - Hedef: açı < 0,01°, eğrilik farkı < %1 (analizin sınırları 0,1° ve %5).
+- **Yeni ağ kuralı N15:** kenarı kesen ağ eğrileri, düğümde komşu yamaya zaten teğet olmalı
+  (G2'de eğriliği de uymalı). Bu, çizimde o düğümde komşudaki devam eğrisiyle G1 / G2 bildirilerek
+  sağlanır. Sağlanmıyorsa yüzey kurulmaz, sebep düğümle birlikte gösterilir. Yüzey eğriden
+  sapmaz.
+- **N14 gevşetildi:** G1 / G2 ile devam eden bir ağ eğrisi artık yamanın sınırında (başka bir ağ
+  eğrisinin düğümünde) kesilebilir. Yama yama kurulan ağlarda süreklilik böyle bildirilir.
+- **Bağımlılık:** komşu yeniden kurulunca ona uyan yamalar da zincirle yeniden kurulur. İki yama
+  birbirine uyamaz (döngü reddedilir).
+- **Köşe:** bir yamada yan yana iki kenar uyduruluyorsa köşede iki koşul uyuşmalıdır. Önce yan
+  yamalar ortak komşularına uydurulursa uyuşur. Uyuşmuyorsa yüzey kurulmaz, sebep söylenir.
+- Denendi:
+  - İki yamalı ağda serbest kenar 8,3° kırıktı (zebra kırılıyor). G2'den sonra 0,002° oldu; zebra
+    kenardan kesintisiz geçiyor.
+  - Üç yan yana yamanın ortası iki yanına, 2 × 2 ağda köşedeki yama iki komşusuna G2 ile bağlandı.
+
 ## 0.2.8 — Blender'ın taşıma kısayolları
 
 - Seçili düğümler (ya da seçili öğelerin düğümleri) Blender'daki gibi **G Taşı**, **R Döndür**,

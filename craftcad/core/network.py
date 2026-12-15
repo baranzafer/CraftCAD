@@ -291,16 +291,17 @@ def check(sources, only=None):
 
     # ---- zincirler: G1 / G2 birleşimlerden geçer
     link = {}                                           # (parça, düğüm) -> [parça]
+    cuts = []                                           # (parça, düğüm): sınırda kesilen eğri
     for name, sk, _ in sources:
         for c in sk.constraints.values():
             if c["type"] not in JOIN or len(c["refs"]) != 2:
                 continue
             a, b = ((name, r) for r in c["refs"])
             if (a in pieces) != (b in pieces) and sk.shared_end(*c["refs"]) is not None                     and not any(sk.entities[r].get("cons") for r in c["refs"]):
+                # ağ eğrisi seçilmemiş bir parçayla devam ediyor: yalnızca yamanın sınırında
+                # (başka bir ağ eğrisinin düğümünde) kesilebilir; komşu yamaya G1 / G2 böyle kurulur
                 pc = pieces.get(a) or pieces.get(b)
-                issues.append(Issue("N14", "error", f"{pc.name}: ağ eğrisinin yalnızca bir "
-                                    "parçası seçili (G1 / G2 ile devam ediyor)",
-                                    [pc.point(0.5)]))
+                cuts.append((pc, gid(name, sk.shared_end(*c["refs"]))))
                 continue
             if a not in pieces or b not in pieces:
                 continue
@@ -347,6 +348,15 @@ def check(sources, only=None):
                 break
             key = link[(key, g)][0]
         chains.append(Chain(parts))
+
+    owner = {id(pc): k for k, c in enumerate(chains) for pc, _ in c.parts}
+    for pc, g in cuts:
+        if not any(g in c.nodes for k, c in enumerate(chains) if k != owner[id(pc)]):
+            issues.append(Issue("N14", "error", f"{pc.name}: ağ eğrisinin yalnızca bir parçası "
+                                "seçili (G1 / G2 ile devam ediyor; yalnızca yamanın sınırında "
+                                "kesilebilir)", [pc.point(0.5)]))
+    if issues:
+        return None, issues
 
     # ---- kesişimler
     n = len(chains)

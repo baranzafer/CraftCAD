@@ -242,6 +242,38 @@ class Result:
         self.ok = ok
         self.message = message
         self.sides = {}             # kenar -> ağ eğrisinin öğeleri ["taslak:öğe", ...]
+        self.fit = None             # Fit: yüzeyin ağa oturuşu (komşuya uydurma için)
+
+
+class Fit:
+    """Gordon yüzeyinin ağa oturuşu: ağ eğrileri, yeniden parametrelemeler ve ortak parametreler.
+    S(u, v_i) u_i eğrisidir, S(u_j, v) v_j eğrisidir."""
+
+    def __init__(self, net, maps_u, maps_v, uj, vi):
+        self.net, self.maps_u, self.maps_v = net, maps_u, maps_v
+        self.uj, self.vi = np.asarray(uj, dtype=float), np.asarray(vi, dtype=float)
+
+    def measure(self, S):
+        """Yüzeyin ağ eğrilerinden sapması, alanı ve tekilliği (rapor alanları)."""
+        net = self.net
+        s = np.linspace(0, 1, 401)
+        dev = 0.0
+        on_u = S.grid(s, self.vi)
+        for i, c in enumerate(net.u):
+            dev = max(dev, float(np.max(np.linalg.norm(on_u[:, i] - c.points(self.maps_u[i](s)),
+                                                       axis=1))))
+        on_v = S.grid(self.uj, s)
+        for j, c in enumerate(net.v):
+            dev = max(dev, float(np.max(np.linalg.norm(on_v[j] - c.points(self.maps_v[j](s)),
+                                                       axis=1))))
+        X = np.array(net.X, dtype=float)
+        node_dev = float(np.max(np.linalg.norm(S.grid(self.uj, self.vi).transpose(1, 0, 2) - X,
+                                               axis=-1)))
+        us = np.linspace(0, 1, 61)
+        nrm = np.linalg.norm(np.cross(S.grid(us, us, 1, 0), S.grid(us, us, 0, 1)), axis=-1)
+        return {"deviation": dev, "node_deviation": node_dev, "area": S.area(),
+                "singular": float(nrm.min() / max(nrm.max(), 1e-30)),
+                "control": f"{S.P.shape[0]} × {S.P.shape[1]}"}
 
 
 def gordon(net):
@@ -270,34 +302,15 @@ def gordon(net):
     G = L1.grid(xi, eta) + L2.grid(xi, eta) - T.grid(xi, eta)
     S = TensorSurface(_interp2(G, KU, 3, xi, KV, 3, eta), KU, 3, KV, 3)
 
-    # ---- rapor: yüzey ağ eğrilerinden ne kadar sapıyor?
-    s = np.linspace(0, 1, 401)
-    dev = 0.0
-    on_u = S.grid(s, vi)
-    for i in range(m):
-        dev = max(dev, float(np.max(np.linalg.norm(on_u[:, i] - net.u[i].points(maps_u[i](s)),
-                                                   axis=1))))
-    on_v = S.grid(uj, s)
-    for j in range(n):
-        dev = max(dev, float(np.max(np.linalg.norm(on_v[j] - net.v[j].points(maps_v[j](s)),
-                                                   axis=1))))
-    node_dev = float(np.max(np.linalg.norm(S.grid(uj, vi).transpose(1, 0, 2) - X, axis=-1)))
-
-    us = np.linspace(0, 1, 61)
-    nrm = np.linalg.norm(np.cross(S.grid(us, us, 1, 0), S.grid(us, us, 0, 1)), axis=-1)
-    singular = float(nrm.min() / max(nrm.max(), 1e-30))
-
     report = {
         "network": f"{m} × {n}",
         "kind": "Coons" if m == n == 2 else "Gordon",
-        "control": f"{S.P.shape[0]} × {S.P.shape[1]}",
         "degree": "3 × 3",
-        "deviation": dev,
-        "node_deviation": node_dev,
-        "area": S.area(),
-        "singular": singular,
         "reparam_c2": all(g.c2 for g in maps_u + maps_v),
     }
+    fit = Fit(net, maps_u, maps_v, uj, vi)
+    report.update(fit.measure(S))
+    dev, singular = report["deviation"], report["singular"]
     if dev > LIMIT:
         res = Result(S, report, False, f"Yüzey ağ eğrilerine oturtulamadı: sapma {dev:.3g} mm "
                                        f"(sınır {LIMIT} mm)")
@@ -305,6 +318,7 @@ def gordon(net):
         res = Result(S, report, False, "Yüzeyde tekil nokta var (yüzey normali sıfır)")
     else:
         res = Result(S, report, True)
+    res.fit = fit
     # S(u, v): u eğrileri v = sabit kenarlarıdır, v eğrileri u = sabit kenarları
     res.sides = {"v0": _keys(net.u[0]), "v1": _keys(net.u[-1]),
                  "u0": _keys(net.v[0]), "u1": _keys(net.v[-1])}
