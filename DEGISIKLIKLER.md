@@ -1,5 +1,17 @@
 # Değişiklikler
 
+## 0.3.1 — Eğri seçerek yüzey: düzeltmeler
+
+- **Açık teşhis:** seçili eğriler 4'ten çok kenarlı tek bir döngü oluşturuyorsa (genellikle bir
+  kenar iki parçadır, araya köşe girmiştir) artık anlaşılmaz N8 yerine şu söylenir: kaç kenar
+  olduğu, hangi iki eğri arasındaki düğümün köşe sayıldığı ve kaç derece kırıldığı. Düğüm
+  görünümde işaretlenir. Çözüm: o kenarı tek eğri olarak çizin ya da o düğümden karşı kenara bir
+  eğri çizip iki yama yapın.
+- **Üst üste binen yazılar:** "Eğri seçerek yüzey" araç açıkken yeniden başlatılınca eskisi
+  kapanmıyor, iki durum satırı üst üste çiziliyordu. Artık yeni araç eskisini kapatır.
+- Enter'a her basışta "Ağ geçerli değil:" öneki yeniden ekleniyordu; artık eklenmiyor.
+- Uzun durum mesajı görünümün genişliğine göre satırlara bölünür.
+
 ## 0.3.0 — Yamalar arası G1 / G2
 
 - **Kenar sürekliliği:** Yüzey panelinde "Komşu yamalar" altında, etkin yamanın her ortak kenarı

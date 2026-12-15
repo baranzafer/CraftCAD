@@ -162,6 +162,20 @@ def text(x, y, s, color=LABEL, size=12, center=False):
     blf.draw(0, s)
 
 
+def wrap(s, size, width):
+    """Metni piksel genişliğine göre satırlara böler (kelime sınırından)."""
+    blf.size(0, size)
+    lines, cur = [], ""
+    for w in s.split(" "):
+        t = w if not cur else cur + " " + w
+        if cur and blf.dimensions(0, t)[0] > width:
+            lines.append(cur)
+            cur = w
+        else:
+            cur = t
+    return lines + [cur] if cur else lines
+
+
 def to_screen(region, rv3d, world):
     return view3d_utils.location_3d_to_region_2d(region, rv3d, world)
 

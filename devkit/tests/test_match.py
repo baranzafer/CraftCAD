@@ -160,3 +160,20 @@ def test_partial_chain_allowed_only_at_patch_boundary():
     s.finished = True
     net, issues = network.check([("T", s, I4)], only={("T", e) for e in (e1, e3, l1, l2)})
     assert net is not None, [i.message for i in issues]
+
+
+def test_five_sided_loop_explains_the_extra_corner():
+    """Bir kenarı iki parça (araya köşe girmiş) olan döngü: N8 yerine açık teşhis."""
+    s = Sketch(dim=3)
+    a, b, c, d = (s.add_point(*q) for q in ((0, 0, 0), (100, 0, 0), (100, 80, 0), (0, 80, 0)))
+    m = s.add_point(50, -2, 0)                       # alt kenar iki çizgi, m'de 4,6° kırılıyor
+    l1, l2 = s.add_line(a, m), s.add_line(m, b)
+    e = [s.add_spline([b, s.add_point(105, 40, 5), c], "fitspline"),
+         s.add_spline([c, s.add_point(50, 85, 5), d], "fitspline"),
+         s.add_spline([d, s.add_point(-5, 40, 5), a], "fitspline")]
+    s.finished = True
+    net, issues = network.check([("T", s, I4)], only={("T", x) for x in [l1, l2] + e})
+    assert net is None
+    msg = issues[0].message
+    assert "5 kenarlı" in msg and f"T:{l1}" in msg and f"T:{l2}" in msg, msg
+    assert np.allclose(issues[0].at[0], (50, -2, 0))

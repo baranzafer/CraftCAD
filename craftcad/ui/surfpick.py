@@ -50,6 +50,14 @@ class CRAFTCAD_OT_surface_pick(bpy.types.Operator):
         if not self.curves:
             self.report({"ERROR"}, "Bitmiş taslakta eğri yok")
             return {"CANCELLED"}
+        global ACTIVE
+        if ACTIVE is not None:                      # önceki seçim aracı açık kaldıysa kapat
+            try:
+                ACTIVE.stop = True
+                ACTIVE.remove_handlers()
+            except (ReferenceError, AttributeError, ValueError):
+                pass
+        self.stop = False
         self.sel = set()
         self.hover = None
         self.result = None
@@ -63,12 +71,13 @@ class CRAFTCAD_OT_surface_pick(bpy.types.Operator):
                                                           "POST_PIXEL")
         context.window_manager.modal_handler_add(self)
         context.area.tag_redraw()
-        global ACTIVE
         ACTIVE = self
         return {"RUNNING_MODAL"}
 
     # ------------------------------------------------------------------ olaylar
     def modal(self, context, event):
+        if self.stop:                               # yerine yenisi açıldı
+            return {"CANCELLED"}
         if context.area:
             context.area.tag_redraw()
         if event.type in ("LEFTMOUSE", "RIGHTMOUSE", "MOUSEMOVE") and \
@@ -86,7 +95,7 @@ class CRAFTCAD_OT_surface_pick(bpy.types.Operator):
             return {"RUNNING_MODAL"}
         if event.type in ("RET", "NUMPAD_ENTER"):
             if self.result is None or not self.result.ok:
-                self.status, self.err = "Ağ geçerli değil: " + self.status, True
+                self.err = True                     # sebep zaten durum satırında
                 return {"RUNNING_MODAL"}
             names = sorted({n for n, _ in self.sel})
             surf.new_surface(context, names, self.result, sorted(self.sel))
@@ -100,11 +109,17 @@ class CRAFTCAD_OT_surface_pick(bpy.types.Operator):
             return {"PASS_THROUGH"}
         return {"RUNNING_MODAL"}
 
+    def remove_handlers(self):
+        for h in (self._hv, self._hp):
+            if h is not None:
+                bpy.types.SpaceView3D.draw_handler_remove(h, "WINDOW")
+        self._hv = self._hp = None
+
     def end(self, context, ret):
         global ACTIVE
-        ACTIVE = None
-        bpy.types.SpaceView3D.draw_handler_remove(self._hv, "WINDOW")
-        bpy.types.SpaceView3D.draw_handler_remove(self._hp, "WINDOW")
+        if ACTIVE is self:
+            ACTIVE = None
+        self.remove_handlers()
         if context.area:
             context.area.tag_redraw()
         return ret
@@ -171,9 +186,14 @@ class CRAFTCAD_OT_surface_pick(bpy.types.Operator):
         gpu.state.blend_set("NONE")
 
     def draw_pixel(self):
-        draw.text(80, 96, f"Eğri seçerek yüzey · {len(self.sel)} öğe seçili", draw.LABEL, 14)
-        draw.text(80, 72, self.status, draw.ERROR if self.err else draw.FIXED, 13)
-        draw.text(80, 48, "Tık: eğri seç / bırak · Enter: yüzeyi kur · Esc: çık", draw.LABEL, 12)
+        width = max(bpy.context.region.width - 120, 200) if bpy.context.region else 800
+        lines = draw.wrap(self.status, 13, width)
+        y = 48
+        draw.text(80, y, "Tık: eğri seç / bırak · Enter: yüzeyi kur · Esc: çık", draw.LABEL, 12)
+        for s in reversed(lines):
+            y += 20
+            draw.text(80, y, s, draw.ERROR if self.err else draw.FIXED, 13)
+        draw.text(80, y + 24, f"Eğri seçerek yüzey · {len(self.sel)} öğe seçili", draw.LABEL, 14)
 
 
 classes = (CRAFTCAD_OT_surface_pick,)

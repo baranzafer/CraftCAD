@@ -164,6 +164,26 @@ class Network:
         return self.v[j].nodes[self.gids[i][j]]
 
 
+def _loop_issue(chains, meet, pos):
+    """n > 4 eğrili tek döngü: en az kırılan köşeyi (büyük olasılıkla bir kenarın iki parçası)
+    gösteren açıklama."""
+    best = None
+    for (a, b), common in meet.items():
+        g = next(iter(common))
+        ca, cb = chains[a], chains[b]
+        ta = ca.ders(ca.nodes[g])[1] * (1 if ca.nodes[g] > 0.5 else -1)    # düğüme gelen
+        tb = cb.ders(cb.nodes[g])[1] * (-1 if cb.nodes[g] > 0.5 else 1)    # düğümden giden
+        c = np.dot(ta, tb) / max(np.linalg.norm(ta) * np.linalg.norm(tb), 1e-30)
+        turn = math.degrees(math.acos(min(max(c, -1.0), 1.0)))
+        if best is None or turn < best[0]:
+            best = (turn, ca.name, cb.name, g)
+    turn, na, nb, g = best
+    return Issue("N7", "error", f"Seçili eğriler {len(chains)} kenarlı bir döngü; yüzey 4 kenar "
+                 f"ister. {na} ile {nb} arasındaki düğüm köşe sayılıyor ({turn:.0f}° kırılıyor): "
+                 "o kenarı tek eğri olarak çizin ya da o düğümden karşı kenara bir eğri çizip "
+                 "iki yama yapın", [pos[g]])
+
+
 def chain_keys(sketch, eid):
     """`eid` öğesinin G1 / G2 birleşimlerle bağlı olduğu bütün öğeler (aynı ağ eğrisi)."""
     out, todo = {eid}, [eid]
@@ -380,6 +400,12 @@ def check(sources, only=None):
                                         f"düğümsüz kesişiyor ({d:.3g} mm)", [x]))
                     break
     if issues:
+        return None, issues
+
+    # ---- tek bir döngü ama 4 kenarlı değil: genellikle bir kenar iki parçadır (araya köşe girmiş)
+    deg = {i: [b for (a, b) in meet if a == i] + [a for (a, b) in meet if b == i] for i in range(n)}
+    if n > 4 and all(len(v) == 2 for v in deg.values()):
+        issues.append(_loop_issue(chains, meet, pos))
         return None, issues
 
     # ---- iki aile
