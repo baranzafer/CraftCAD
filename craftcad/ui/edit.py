@@ -120,6 +120,8 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
         self.title = ""
         self.wp_axis = 2                                # 3B çalışma düzleminin normali (0 X, 1 Y, 2 Z)
         self.wp_origin = (0.0, 0.0, 0.0)
+        self.wp_pin = None                              # derinlik seçildiğindeki aşama (anchor'a bak)
+        self.depth = None                               # X / Y / Z sonrası derinlik seçimi
         self.reset_stage()
         self.selection = set()
         self.hover = None
@@ -207,6 +209,9 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
     def hint(self):
         """Bir sonraki tıklamanın ne yapacağı."""
         t, n = self.tool, len(self.stage)
+        if self.depth is not None:
+            return (f"Derinlik ({'XYZ'[self.wp_axis]}): fareyle kaydır (düğüme yakalanır, Ctrl adım) "
+                    "· sayı yaz · Tık / Enter onayla · Esc / sağ tık vazgeç · X/Y/Z yön")
         if t == "SELECT":
             return "Tık: öğe / düğüm seç (Shift: ekle) · düğümü sürükle"
         if t == "LINE":
@@ -250,10 +255,10 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
 
     def anchor(self):
         """3B çalışma düzleminin geçtiği nokta: sürüklenen düğüm, son konan nokta ya da
-        son kullanılan yer."""
+        son kullanılan yer. Derinlik elle seçildiyse bir sonraki nokta konana dek o geçerli."""
         if self.drag_pid is not None:
             return tuple(self.sk.points[self.drag_pid])
-        if self.stage and self.stage[-1] in self.sk.points:
+        if self.stage and self.stage[-1] in self.sk.points and tuple(self.stage) != self.wp_pin:
             return tuple(self.sk.points[self.stage[-1]])
         return self.wp_origin
 
@@ -344,10 +349,11 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
             text += f" · çalışma düzlemi {PLANE_NAMES[self.wp_axis]}"
         self.title = text
         if self.dim3:
-            keys = ("W Seç · G Taşı · R Döndür · S Ölçekle · L Çizgi · V CV spline · I Geçen spline · Shift+X/Y/Z Çalışma düzlemi · "
+            keys = ("W Seç · G Taşı · R Döndür · S Ölçekle · L Çizgi · V CV spline · I Geçen spline · "
+                    "X/Y/Z Çalışma düzlemi + derinlik · "
                     "x;y;z yaz: koordinat · D Ölçü · H Eksene paralel · Q Düzlem üstünde · "
                     "P Paralel · U Dik · E Eşit · T Teğet · Shift+T G2 · J Birleşim · K Üzerinde · "
-                    "M Orta · F Sabitle · Y Yardımcı · C Tarak · X Sil · Enter Bitir · Esc Çık")
+                    "M Orta · F Sabitle · Shift+Y Yardımcı · C Tarak · Del Sil · Enter Bitir · Esc Çık")
         else:
             keys = ("W Seç · G Taşı · R Döndür · S Ölçekle · L Çizgi · O Daire · A Yay · V CV spline · "
                     "I Geçen spline · D Ölçü · "
@@ -527,7 +533,8 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
             return {"PASS_THROUGH"}
 
         from . import gizmo
-        part = gizmo.part_at(self.region, self.rv3d, mx, my) if self.drag_pid is None else None
+        part = gizmo.part_at(self.region, self.rv3d, mx, my) \
+            if self.drag_pid is None and self.depth is None else None
         if event.type == "MOUSEMOVE" and gizmo.HOVER[0] != part:
             gizmo.HOVER[0] = part
             self.area.tag_redraw()
@@ -550,6 +557,8 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
 
     def handle(self, context, event, mx, my):
         t, v = event.type, event.value
+        if self.depth is not None:
+            return self.handle_depth(event, mx, my)
         if t == "MOUSEMOVE":
             self.mouse = (mx, my)
             if self.drag_pid is not None:
@@ -622,12 +631,11 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
                 self.load_state(self.history[-1])
                 self.say("Geri al")
             return True
-        if self.dim3 and t in ("X", "Y", "Z") and event.shift and not event.ctrl:
-            self.wp_axis = "XYZ".index(t)
-            if not self.stage and self.hover and self.hover[0] == "P":
-                self.wp_origin = tuple(self.sk.points[self.hover[1]])
-            self.say(f"Çalışma düzlemi: {PLANE_NAMES[self.wp_axis]}")
-            self.update_cursor(mx, my)
+        if self.dim3 and t in ("X", "Y", "Z") and not (event.shift or event.ctrl or event.alt) \
+                and self.drag_pid is None:
+            base = tuple(self.sk.points[self.hover[1]]) \
+                if not self.stage and self.hover and self.hover[0] == "P" else self.anchor()
+            self.start_depth("XYZ".index(t), base, mx, my)
             return True
         if t in ("G", "R", "S") and not (event.ctrl or event.alt or event.shift or self.typed):
             from .transform import selected_pids    # Blender: Taşı / Döndür / Ölçekle
@@ -654,7 +662,9 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
             self.comb = not self.comb
             self.say("Eğrilik tarağı " + ("açık" if self.comb else "kapalı"))
             return True
-        shift_tool = "SMOOTH" if t == "T" and event.shift and not event.ctrl else None
+        shift_tool = None
+        if event.shift and not event.ctrl:              # 3B'de Y çalışma düzlemi: Yardımcı Shift+Y
+            shift_tool = {"T": "SMOOTH", "Y": "CONS" if self.dim3 else None}.get(t)
         key_tool = None if (event.ctrl or event.alt or event.shift) else \
             tool_for_key(t, self.dim3)
         if shift_tool or key_tool:
@@ -662,6 +672,108 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
                 return True
             self.set_tool(shift_tool or key_tool)
             self.update_cursor(mx, my)
+            return True
+        return False
+
+    # ------------------------------------------------------------------ çalışma düzlemi derinliği
+    def start_depth(self, axis, base, mx, my):
+        """3B: X / Y / Z ile düzlem yönü seçildi; şimdi düzlem normali boyunca derinlik seçilir.
+        Fare kaydırır (düğüme yakalanır, Ctrl 1 mm / Ctrl+Shift 0.1 mm adım), sayı yazılırsa o
+        koordinat; tık / Enter onaylar, Esc / sağ tık önceki düzleme döner."""
+        prev = self.depth["prev"] if self.depth else (self.wp_axis, self.wp_origin, self.wp_pin)
+        self.wp_axis = axis
+        self.wp_origin = tuple(base)
+        self.wp_pin = tuple(self.stage)
+        self.depth = {"prev": prev, "base": tuple(base), "s0": None, "typed": ""}
+        self.depth["s0"] = self.axis_param(mx, my)
+        self.hover = None
+        self.say(f"Çalışma düzlemi: {PLANE_NAMES[axis]} · derinliği seçin")
+
+    def axis_param(self, mx, my):
+        """İmleç ışınının düzlem normali doğrusuna en yakın noktası (doğru üstünde mm; görüş
+        normale paralelse None)."""
+        o = view3d_utils.region_2d_to_origin_3d(self.region, self.rv3d, (mx, my))
+        d = view3d_utils.region_2d_to_vector_3d(self.region, self.rv3d, (mx, my)).normalized()
+        n = (self.fr.to_3x3() @ Vector([1.0 if i == self.wp_axis else 0.0 for i in range(3)]))
+        n = n.normalized()
+        w0 = self.world(self.depth["base"]) - o
+        b = n.dot(d)
+        den = 1.0 - b * b
+        if den < 1e-4:
+            return None
+        return (b * d.dot(w0) - n.dot(w0)) / den * self.k
+
+    def depth_value(self, mx, my, event):
+        """Derinlik (düzlem normali yönündeki taslak koordinatı) ve yakalanan düğüm adı."""
+        i = self.wp_axis
+        h = self.hit(mx, my, "P")
+        if h:
+            return self.sk.points[h[1]][i], f"düğüm {h[1]}"
+        ext = self.hit_external(mx, my)
+        if ext and ext[0] == "XP":
+            return self.external_target(ext, self.raw)[0][i], "@ " + ext[1]
+        s = self.axis_param(mx, my)
+        if s is None or self.depth["s0"] is None:
+            if self.depth["s0"] is None:
+                self.depth["s0"] = s
+            return self.wp_origin[i], None
+        v = self.depth["base"][i] + s - self.depth["s0"]
+        if event.ctrl:
+            step = 0.1 if event.shift else 1.0
+            v = round(v / step) * step
+        return v, None
+
+    def set_depth(self, v):
+        o = list(self.wp_origin)
+        o[self.wp_axis] = v
+        self.wp_origin = tuple(o)
+
+    def end_depth(self, ok):
+        if not ok:
+            self.wp_axis, self.wp_origin, self.wp_pin = self.depth["prev"]
+            self.say("Çalışma düzlemi değişmedi")
+        else:
+            a = "XYZ"[self.wp_axis]
+            self.say(f"Çalışma düzlemi: {PLANE_NAMES[self.wp_axis]} · "
+                     f"{a} = {store.fmt(self.wp_origin[self.wp_axis])}")
+        self.depth = None
+        self.update_cursor(*self.mouse)
+
+    def handle_depth(self, event, mx, my):
+        t, v = event.type, event.value
+        dp = self.depth
+        if t == "MOUSEMOVE":
+            self.mouse = (mx, my)
+            if not dp["typed"]:
+                val, dp["snap"] = self.depth_value(mx, my, event)
+                self.set_depth(val)
+            return True
+        if v != "PRESS":
+            return t not in {"LEFT_CTRL", "RIGHT_CTRL", "LEFT_SHIFT", "RIGHT_SHIFT",
+                             "LEFT_ALT", "RIGHT_ALT"} and t != "TIMER"
+        if event.unicode and not event.ctrl and (
+                event.unicode in TYPE_CHARS - {";"} or (dp["typed"] and event.unicode in UNIT_CHARS)):
+            dp["typed"] += event.unicode
+            val = store.parse(dp["typed"])
+            if val is not None:
+                self.set_depth(val)
+            return True
+        if t == "BACK_SPACE":
+            dp["typed"] = dp["typed"][:-1]
+            val = store.parse(dp["typed"])
+            self.set_depth(val if val is not None else dp["base"][self.wp_axis])
+            return True
+        if t in ("X", "Y", "Z") and not (event.ctrl or event.alt):
+            self.start_depth("XYZ".index(t), self.wp_origin, mx, my)
+            return True
+        if t in ("LEFTMOUSE", "RET", "NUMPAD_ENTER"):
+            if dp["typed"] and store.parse(dp["typed"]) is None:
+                self.say(f"Geçersiz değer: {dp['typed']}", True)
+                return True
+            self.end_depth(True)
+            return True
+        if t in ("ESC", "RIGHTMOUSE"):
+            self.end_depth(False)
             return True
         return False
 
@@ -1188,6 +1300,12 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
                 q[across] += half
                 segs.extend((self.world(p), self.world(q)))
         draw.lines(segs, AXIS_COLORS[i], 1.0)
+        if self.depth is not None:                      # derinlik seçilirken normal doğrusu
+            p, q = list(a), list(a)
+            p[i] -= half * 2
+            q[i] += half * 2
+            draw.lines([self.world(p), self.world(q)], AXIS_COLORS[i][:3] + (0.9,), 2.0)
+            draw.points([self.world(a)], AXIS_COLORS[i][:3] + (1.0,), 9)
 
     def draw_external_hover(self):
         h = self.hover
@@ -1324,7 +1442,14 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
                 draw.ring(s.x, s.y, RING_PX * self.ui, draw.HOVER if hot else draw.ADVICE,
                           2.0 if hot else 1.5)
         mx, my = self.mouse
-        if self.adv_hover is not None and not (self.typed or self.dim):
+        if self.depth is not None:
+            a = "XYZ"[self.wp_axis]
+            typed = self.depth["typed"]
+            txt = f"{a} = {typed}_" if typed else f"{a} = {store.fmt(self.wp_origin[self.wp_axis])}"
+            if not typed and self.depth.get("snap"):
+                txt += f"  ({self.depth['snap']})"
+            draw.text(mx + 18, my + 18, txt, draw.HOVER, 15)
+        elif self.adv_hover is not None and not (self.typed or self.dim):
             self.draw_advice_tip(mx, my)
         elif self.typed or self.dim:
             draw.text(mx + 18, my + 18, self.typed + "_", draw.HOVER, 15)

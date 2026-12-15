@@ -1,5 +1,22 @@
 # Değişiklikler
 
+## 0.3.6 — 3B taslakta Blender kısayolları ve çalışma düzlemi derinliği
+
+- **X / Y / Z** (Shift'siz) çalışma düzleminin yönünü seçer: X → YZ, Y → XZ, Z → XY düzlemi.
+  Önceden Shift+X / Y / Z idi.
+- Yön seçilince **derinlik seçimi** başlar: düzlem normali boyunca kayar.
+  - Fare kaydırır; normal doğrusu eksen renginde çizilir, imleçte `Z = 25 mm` yazar.
+  - Düğüme (bu taslağın ya da başka taslağın) yaklaşınca derinlik o düğümün koordinatına
+    yakalanır. Ctrl 1 mm, Ctrl+Shift 0,1 mm adımla yuvarlar.
+  - Sayı yazılırsa (birimle de: `2.5cm`) o koordinat olur.
+  - Tık / Enter onaylar; Esc / sağ tık önceki düzleme döner; derinlikteyken X / Y / Z yönü
+    değiştirir.
+  - Çizgi çizerken de çalışır: seçilen derinlik bir sonraki noktaya dek geçerlidir, sonra düzlem
+    yine son konan noktadan geçer.
+- 3B'de X artık düzlem olduğundan **silme Del** ile; **Yardımcı geometri Shift+Y**. 2B
+  taslakta X sil, Y yardımcı olarak kalır.
+- Kısayol paneli ve durum çubuğu yazıları güncellendi.
+
 ## 0.3.5 — Yüzeyin görüntü sıklığı
 
 - Yüzey panelinde (CraftCAD: Yüzey → yüzey kutusu) **Görüntü sıklığı** ayarı var: ekrandaki

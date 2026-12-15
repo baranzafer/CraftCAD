@@ -166,7 +166,7 @@ class CRAFTCAD_PT_help(bpy.types.Panel):
         col = self.layout.column(align=True)
         for line in (
             "Düzenlerken araçlar görünümün araç satırında",
-            "W Seç / sürükle · X Sil",
+            "W Seç / sürükle · X / Del Sil (3B: Del)",
             "L Çizgi · O Daire · A Merkezli yay",
             "G Taşı · R Döndür · S Ölçekle (seçili düğümler)",
             "  X/Y/Z eksen · Shift+X/Y/Z düzlem · sayı yaz · Ctrl adım · Shift hassas",
@@ -178,11 +178,11 @@ class CRAFTCAD_PT_help(bpy.types.Panel):
             "H Yatay/Dikey · P Paralel · U Dik",
             "E Eşit · T Teğet · Shift+T Pürüzsüz (G2)",
             "K Üzerinde · M Orta nokta · F Sabitle",
-            "Y Yardımcı · C Eğrilik tarağı",
+            "Y Yardımcı (3B: Shift+Y) · C Eğrilik tarağı",
             "J Birleşim: düğüme tık → G0 / G1 / G2",
             "Silik halka: belirsiz birleşim (üzerine gel: sebep, öneri)",
             "Seç aracında halka: hayalet öneri · Tab G1 / G2 · tık uygular",
-            "3B: Shift+X/Y/Z çalışma düzlemi",
+            "3B: X/Y/Z çalışma düzlemi → fareyle / sayıyla derinlik, tık onaylar",
             "3B: x;y;z yazıp Enter → koordinat",
             "3B: H Eksene paralel · Q Düzlem üstünde",
             "3B: başka taslağa yakala → bağlı düğüm",
