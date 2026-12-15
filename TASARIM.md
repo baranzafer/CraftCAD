@@ -119,7 +119,7 @@ davranışı** referans alınır.
   alanı değiştirmez. Taslak araçları düzenlerken görünümün araç satırında, Blender düğme ve
   ikonlarıyla; tık çizime geçmez.
 - Davranışlar Inventor / SolidWorks gibi sezgisel. Blender eksen renkleri (X kırmızı, Y yeşil,
-  Z mavi). Kısayollar Blender'ınkilerle çakışmaz.
+  Z mavi). Kısayollar Blender'ınkilerle çakışmaz; Blender'ın taşıma kısayolları (G / R / S, X / Y / Z, sayı yazma, Ctrl, Shift) ve gizmosu Blender'daki gibi çalışır.
 - Her sürüm: manifestte sürüm artar, `DEGISIKLIKLER.md` güncellenir, `dist/` zip'i yenilenir,
   zip canlı Blender'a kurulur ve `P:\Blender\Addon\CraftCAD` klasörüne kopyalanır.
 - Testler: `python devkit/run_tests.py` (Blender'ın Python'u ile; numpy orada var).

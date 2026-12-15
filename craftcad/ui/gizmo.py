@@ -1,10 +1,11 @@
 """Seçili düğümü taşıma gizmosu: Blender'ın taşıma gizmosu gibi eksen okları ve iki ok
 arasındaki düzlem kutusu.
 
-Gizmo taslak düzenlenirken, Seç aracında tek bir düğüm seçiliyken görünür. Eksenler taslağın
-çerçevesidir (2B taslakta X, Y ve XY kutusu; 3B taslakta X, Y, Z ve üç düzlem kutusu). Oka ya
-da kutuya basıp sürüklemek `craftcad.node_move` operatörünü çalıştırır: düğüm o eksen / düzlem
-boyunca hareket eder, kısıtlar her adımda tam olarak çözülür (`solver.drag`).
+Gizmo taslak düzenlenirken, Seç aracında düğüm (ya da öğe) seçiliyken seçimin ortasında
+görünür. Eksenler taslağın çerçevesidir (2B taslakta X, Y ve XY kutusu; 3B taslakta X, Y, Z ve üç
+düzlem kutusu). Oka ya da kutuya basıp sürüklemek `craftcad.node_transform` (Taşı) operatörünü o
+eksen / düzlemle başlatır: Blender'daki gibi X / Y / Z, sayı yazma, Ctrl ve Shift geçerlidir.
+Ctrl+` gizmoyu gizler / gösterir.
 """
 
 import math
@@ -13,8 +14,8 @@ import bpy
 from bpy_extras import view3d_utils
 from mathutils import Matrix, Vector
 
-from ..core import solver
-from . import draw, store
+from . import draw
+from .transform import selected_pids
 
 AXIS_COL = ((1.0, 0.2, 0.32), (0.54, 0.86, 0.0), (0.16, 0.56, 1.0))     # Blender X / Y / Z
 ROT = (Matrix.Rotation(math.pi / 2, 4, "Y"),        # gizmonun Z'si -> X
@@ -34,12 +35,18 @@ GROUP = []          # çalışan gizmo grubu (düzenleme operatörü tık yerini
 HOVER = [None]      # imlecin altındaki parça: "X" / "Y" / "Z" / "XY" / "YZ" / "XZ" ya da None
 
 
+SHOW = [True]       # Ctrl+` ile gizlenir / gösterilir
+
+
 def selected_point(e):
-    """Düzenleme oturumunda tek seçili düğüm (yoksa None)."""
-    if e is None or e.tool != "SELECT" or len(e.selection) != 1:
+    """Gizmonun duracağı yer: Seç aracında seçili düğümlerin ortası (taslak mm; yoksa None)."""
+    if e is None or e.tool != "SELECT" or not SHOW[0]:
         return None
-    kind, pid = next(iter(e.selection))
-    return pid if kind == "P" and pid in e.sk.points else None
+    pids = selected_pids(e)
+    if not pids:
+        return None
+    n = len(pids)
+    return tuple(sum(e.sk.points[p][i] for p in pids) / n for i in range(e.sk.dim))
 
 
 def part_at(region, rv3d, mx, my):
@@ -121,7 +128,8 @@ class CRAFTCAD_GGT_node_move(bpy.types.GizmoGroup):
         self.items = []
         for i in range(3):
             gz = self.gizmos.new("GIZMO_GT_arrow_3d")
-            gz.target_set_operator("craftcad.node_move").axis = "XYZ"[i]
+            op = gz.target_set_operator("craftcad.node_transform")
+            op.axis, op.drag = "XYZ"[i], True
             gz.color = AXIS_COL[i]
             gz.color_highlight = tuple(min(1.0, c + 0.35) for c in AXIS_COL[i])
             gz.alpha, gz.alpha_highlight = 0.9, 1.0
@@ -131,7 +139,8 @@ class CRAFTCAD_GGT_node_move(bpy.types.GizmoGroup):
         for name, n in PLANES.items():
             gz = self.gizmos.new("GIZMO_GT_primitive_3d")
             gz.draw_style = "PLANE"
-            gz.target_set_operator("craftcad.node_move").axis = name
+            op = gz.target_set_operator("craftcad.node_transform")
+            op.axis, op.drag = name, True
             gz.color = AXIS_COL[n]
             gz.color_highlight = tuple(min(1.0, c + 0.35) for c in AXIS_COL[n])
             gz.alpha, gz.alpha_highlight = 0.55, 0.9
@@ -141,12 +150,12 @@ class CRAFTCAD_GGT_node_move(bpy.types.GizmoGroup):
 
     def draw_prepare(self, context):
         e = draw.EDIT
-        pid = selected_point(e)
-        if pid is None:
+        pos = selected_point(e)
+        if pos is None:
             return
         fr = e.fr
         rot = fr.to_3x3().normalized().to_4x4()
-        at = Matrix.Translation(e.world(e.sk.points[pid]))
+        at = Matrix.Translation(e.world(pos))
         # okun bir gizmo biriminin dünyadaki boyu (Blender'ın ekran ölçeği; son çizimden)
         arrow = self.items[0][2].matrix_world
         unit = (arrow.to_3x3() @ Vector((0.0, 0.0, 1.0))).length or 0.0
@@ -170,93 +179,4 @@ class CRAFTCAD_GGT_node_move(bpy.types.GizmoGroup):
                 gz.matrix_basis = at @ rot @ Matrix.Translation(off) @ ROT[n]
 
 
-class CRAFTCAD_OT_node_move(bpy.types.Operator):
-    bl_idname = "craftcad.node_move"
-    bl_label = "Düğümü Taşı"
-    bl_description = "Seçili düğümü eksen ya da düzlem boyunca taşır; kısıtlar korunur"
-    bl_options = {"INTERNAL"}
-
-    axis: bpy.props.StringProperty(default="XY")
-
-    @classmethod
-    def poll(cls, context):
-        return selected_point(draw.EDIT) is not None
-
-    def invoke(self, context, event):
-        e = draw.EDIT
-        self.pid = selected_point(e)
-        self.start = tuple(e.sk.points[self.pid])
-        self.backup = e.sk.to_json()
-        self.hit0 = self.hit(e, event.mouse_region_x, event.mouse_region_y)
-        if self.hit0 is None:
-            return {"CANCELLED"}
-        e.drag_pid = None
-        e.say("Taşınıyor: " + self.axis)
-        context.window_manager.modal_handler_add(self)
-        return {"RUNNING_MODAL"}
-
-    # yerel (taslak çerçevesi, Blender birimi) eksen / düzlem kesişimi
-    def ray(self, e, mx, my):
-        o = view3d_utils.region_2d_to_origin_3d(e.region, e.rv3d, (mx, my))
-        d = view3d_utils.region_2d_to_vector_3d(e.region, e.rv3d, (mx, my))
-        inv = e.fr.inverted()
-        return inv @ o, (inv.to_3x3() @ d).normalized()
-
-    def hit(self, e, mx, my):
-        o, d = self.ray(e, mx, my)
-        k = e.k
-        p0 = Vector([c / k for c in self.start] + [0.0] * (3 - len(self.start)))
-        if self.axis in PLANES:
-            n = Vector((0.0, 0.0, 0.0))
-            n[PLANES[self.axis]] = 1.0
-        else:
-            a = Vector((0.0, 0.0, 0.0))
-            a["XYZ".index(self.axis)] = 1.0
-            n = d - a * d.dot(a)                # ekseni içeren, bakışa en dik düzlem
-            if n.length < 1e-6:
-                return None
-            n.normalize()
-        den = d.dot(n)
-        if abs(den) < 1e-9:
-            return None
-        h = o + d * ((p0 - o).dot(n) / den)
-        if self.axis not in PLANES:
-            a = Vector((0.0, 0.0, 0.0))
-            a["XYZ".index(self.axis)] = 1.0
-            h = p0 + a * (h - p0).dot(a)
-        return h
-
-    def modal(self, context, event):
-        e = draw.EDIT
-        if e is None:
-            return {"CANCELLED"}
-        if event.type == "MOUSEMOVE":
-            h = self.hit(e, event.mouse_region_x, event.mouse_region_y)
-            if h is not None:
-                delta = (h - self.hit0) * e.k
-                target = tuple(s + delta[i] for i, s in enumerate(self.start))
-                if not solver.drag(e.sk, self.pid, target):
-                    e.say("Bu yöne taşınamaz: kısıtlar izin vermiyor", True)
-                else:
-                    e.say("Taşınıyor: " + self.axis)
-                e.refresh_report()
-                e.status(context)
-            draw.redraw_all()
-            return {"RUNNING_MODAL"}
-        if event.type == "LEFTMOUSE" and event.value == "RELEASE":
-            e.commit("Taşındı")
-            draw.redraw_all()
-            return {"FINISHED"}
-        if event.type in ("ESC", "RIGHTMOUSE") and event.value == "PRESS":
-            sel = set(e.selection)
-            e.load_state(self.backup)
-            e.selection = sel
-            e.say("Taşıma iptal")
-            draw.redraw_all()
-            return {"CANCELLED"}
-        if event.type.startswith(("WHEEL", "MIDDLE", "NDOF", "TRACKPAD")):
-            return {"PASS_THROUGH"}
-        return {"RUNNING_MODAL"}
-
-
-classes = (CRAFTCAD_OT_node_move, CRAFTCAD_GGT_node_move)
+classes = (CRAFTCAD_GGT_node_move,)

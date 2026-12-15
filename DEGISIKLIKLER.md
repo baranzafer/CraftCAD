@@ -1,5 +1,24 @@
 # Değişiklikler
 
+## 0.2.8 — Blender'ın taşıma kısayolları
+
+- Seçili düğümler (ya da seçili öğelerin düğümleri) Blender'daki gibi **G Taşı**, **R Döndür**,
+  **S Ölçekle** ile dönüştürülür; kısıtlar her adımda tam olarak çözülür.
+  - X / Y / Z: eksene kısıtla (tekrar basınca kalkar), Shift+X / Y / Z: o ekseni dışlayan düzlem;
+    kısıt ekseni görünümde renkli çizgiyle gösterilir. 2B taslakta Z yok.
+  - Sayı yazarak kesin değer: Taşı mm, Döndür derece, Ölçekle oran; Tab ya da ";" sonraki
+    bileşen (10;5 → X 10, Y 5). Backspace siler.
+  - Ctrl adımlı (1 mm, 5°, 0,1), Ctrl+Shift ince (0,1 mm, 1°, 0,01); Shift hassas (fare onda bir).
+  - Enter / Boşluk / sol tık onaylar, Esc / sağ tık geri alır.
+  - Döndür ve Ölçekle seçimin ortası etrafında, en az iki düğümle.
+- **Gizmo** artık aynı işlemi başlatır: oku ya da kutuyu sürüklerken X / Y / Z, sayı yazma, Ctrl,
+  Shift ve Esc Blender'daki gibi çalışır; bırakınca onaylanır. Birden çok düğüm ya da öğe
+  seçiliyken gizmo seçimin ortasında durur. **Ctrl+`** gizmoyu gizler / gösterir.
+- **Tuş değişiklikleri** (G ve S Blender'a verildi): Yardımcı geometri **G → Y**, CV spline
+  **S → V**.
+- Gerçek tuş olaylarıyla denendi: G X 10 Enter → tam +10 mm; R 90 ve S 2 elle hesapla aynı;
+  gizmo sürüklerken Y ekseni değiştirdi, Esc geri aldı.
+
 ## 0.2.7 — Daha kolay yakalama
 
 - **Seç aracında** düğümler (kontrol noktaları, tutamaçlar, uçlar) 22 px'ten, eğriler 14 px'ten

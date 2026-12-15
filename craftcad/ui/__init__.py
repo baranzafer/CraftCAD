@@ -4,7 +4,7 @@ import bpy
 
 from ..core import constraints as C
 from ..core import rules, solver
-from . import draw, edit, gizmo, ribbon, store, surface, surfpick, surfview
+from . import draw, edit, gizmo, ribbon, transform, store, surface, surfpick, surfview
 
 _report_cache = {}      # obje adı -> (rev, rapor)
 
@@ -168,14 +168,17 @@ class CRAFTCAD_PT_help(bpy.types.Panel):
             "Düzenlerken araçlar görünümün araç satırında",
             "W Seç / sürükle · X Sil",
             "L Çizgi · O Daire · A Merkezli yay",
-            "S CV spline · I Noktalardan geçen spline",
+            "G Taşı · R Döndür · S Ölçekle (seçili düğümler)",
+            "  X/Y/Z eksen · Shift+X/Y/Z düzlem · sayı yaz · Ctrl adım · Shift hassas",
+            "  Gizmo: ok / kutu sürükle · Ctrl+` gizle / göster",
+            "V CV spline · I Noktalardan geçen spline",
             "  (Enter / sağ tık: bitir; CV spline düğüme tıkta da biter)",
             "  (geçiş spline'ı var olan düğümden geçip devam eder)",
             "D Ölçü (Shift: yatay / dikey mesafe)",
             "H Yatay/Dikey · P Paralel · U Dik",
             "E Eşit · T Teğet · Shift+T Pürüzsüz (G2)",
             "K Üzerinde · M Orta nokta · F Sabitle",
-            "G Yardımcı · C Eğrilik tarağı",
+            "Y Yardımcı · C Eğrilik tarağı",
             "J Birleşim: düğüme tık → G0 / G1 / G2",
             "3B: Shift+X/Y/Z çalışma düzlemi",
             "3B: x;y;z yazıp Enter → koordinat",
@@ -194,7 +197,7 @@ classes = (
     CRAFTCAD_OT_finish,
     CRAFTCAD_PT_sketch,
     CRAFTCAD_PT_help,
-) + edit.classes + surface.classes + surfpick.classes + ribbon.classes + gizmo.classes
+) + edit.classes + surface.classes + surfpick.classes + ribbon.classes + transform.classes + gizmo.classes
 
 
 def register():

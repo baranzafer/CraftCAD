@@ -21,7 +21,7 @@ TOOLS = {
     "LINE": ("Çizgi", "L"),
     "CIRCLE": ("Daire", "O"),
     "ARC": ("Merkezli yay", "A"),
-    "SPLINE": ("CV spline", "S"),
+    "SPLINE": ("CV spline", "V"),
     "FITSPLINE": ("Noktalardan geçen spline", "I"),
     "DIM": ("Ölçü", "D"),
     "HV": ("Yatay / Dikey", "H"),
@@ -33,7 +33,7 @@ TOOLS = {
     "POINT_ON": ("Üzerinde", "K"),
     "MIDPOINT": ("Orta nokta", "M"),
     "FIX": ("Sabitle", "F"),
-    "CONS": ("Yardımcı geometri", "G"),
+    "CONS": ("Yardımcı geometri", "Y"),
     "JUNCTION": ("Birleşim sürekliliği (G0 / G1 / G2)", "J"),
     "AXIS": ("Eksene paralel", "H"),
     "ONPLANE": ("Düzlem üstünde", "Q"),
@@ -333,14 +333,15 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
             text += f" · çalışma düzlemi {PLANE_NAMES[self.wp_axis]}"
         self.title = text
         if self.dim3:
-            keys = ("W Seç · L Çizgi · S CV spline · I Geçen spline · Shift+X/Y/Z Çalışma düzlemi · "
+            keys = ("W Seç · G Taşı · R Döndür · S Ölçekle · L Çizgi · V CV spline · I Geçen spline · Shift+X/Y/Z Çalışma düzlemi · "
                     "x;y;z yaz: koordinat · D Ölçü · H Eksene paralel · Q Düzlem üstünde · "
                     "P Paralel · U Dik · E Eşit · T Teğet · Shift+T G2 · J Birleşim · K Üzerinde · "
-                    "M Orta · F Sabitle · G Yardımcı · C Tarak · X Sil · Enter Bitir · Esc Çık")
+                    "M Orta · F Sabitle · Y Yardımcı · C Tarak · X Sil · Enter Bitir · Esc Çık")
         else:
-            keys = ("W Seç · L Çizgi · O Daire · A Yay · S CV spline · I Geçen spline · D Ölçü · "
+            keys = ("W Seç · G Taşı · R Döndür · S Ölçekle · L Çizgi · O Daire · A Yay · V CV spline · "
+                    "I Geçen spline · D Ölçü · "
                     "H Y/D · P Paralel · U Dik · E Eşit · T Teğet · Shift+T G2 · J Birleşim · "
-                    "K Üzerinde · M Orta · F Sabitle · G Yardımcı · C Tarak · X Sil · B Görünüm · "
+                    "K Üzerinde · M Orta · F Sabitle · Y Yardımcı · C Tarak · X Sil · B Görünüm · "
                     "Enter Bitir · Esc Çık")
         context.workspace.status_text_set(keys)
 
@@ -520,7 +521,7 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
             gizmo.HOVER[0] = part
             self.area.tag_redraw()
         if event.type == "LEFTMOUSE" and event.value == "PRESS" and part is not None:
-            bpy.ops.craftcad.node_move("INVOKE_DEFAULT", axis=part)    # gizmonun oku / kutusu
+            bpy.ops.craftcad.node_transform("INVOKE_DEFAULT", mode="MOVE", axis=part, drag=True)
             return {"RUNNING_MODAL"}
         handled = self.handle(context, event, mx, my)
         if handled == "EXIT_DONE":
@@ -615,6 +616,19 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
                 self.wp_origin = tuple(self.sk.points[self.hover[1]])
             self.say(f"Çalışma düzlemi: {PLANE_NAMES[self.wp_axis]}")
             self.update_cursor(mx, my)
+            return True
+        if t in ("G", "R", "S") and not (event.ctrl or event.alt or event.shift or self.typed):
+            from .transform import selected_pids    # Blender: Taşı / Döndür / Ölçekle
+            if not selected_pids(self):
+                self.say("Önce Seç aracıyla düğüm ya da öğe seçin", True)
+                return True
+            mode = {"G": "MOVE", "R": "ROTATE", "S": "SCALE"}[t]
+            bpy.ops.craftcad.node_transform("INVOKE_DEFAULT", mode=mode)
+            return True
+        if t == "ACCENT_GRAVE" and event.ctrl:
+            from . import gizmo
+            gizmo.SHOW[0] = not gizmo.SHOW[0]
+            self.say("Gizmo " + ("açık" if gizmo.SHOW[0] else "kapalı"))
             return True
         if t in ("X", "DEL") and not event.ctrl:
             return self.delete()
