@@ -1,5 +1,17 @@
 # Değişiklikler
 
+## 0.2.7 — Daha kolay yakalama
+
+- **Seç aracında** düğümler (kontrol noktaları, tutamaçlar, uçlar) 22 px'ten, eğriler 14 px'ten
+  yakalanır (önce 12 / 8 px; ekran ölçeğiyle büyür). Birden çok düğüm yakınsa en yakını seçilir.
+  Çizim araçlarında yarıçap 12 px kalır: orada yakalamak yeni öğeyi düğüme **bağlar**; geniş
+  yarıçap istenmeyen birleşimlere yol açardı.
+- **Gizmo:** oklar 16 px'lik bir şeritten, düzlem kutusu çevresindeki 10 px paydan tutulur; ok,
+  kutu ve nokta arasında en yakın olan kazanır. Gizmonun merkezine 14 px yakın tık noktanındır
+  (serbest sürükleme).
+- Gerçek fare olaylarıyla denendi: kutu kenarının dışından, oka 12 px yandan, düğüme 18 px
+  uzaktan tıklamalar doğru parçayı tuttu.
+
 ## 0.2.6 — Düğüm taşıma gizmosu; MitCad arayüzü kaldırıldı
 
 - **0.2.5'teki CraftCAD çalışma alanı ve MitCad düzenindeki arayüz tamamen kaldırıldı** (kullanıcı

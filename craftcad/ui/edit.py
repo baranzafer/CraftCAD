@@ -74,8 +74,10 @@ AXIS_COLORS = ((1.0, 0.25, 0.3, 0.35), (0.45, 0.85, 0.2, 0.35), (0.25, 0.5, 1.0,
 PASS = {"MIDDLEMOUSE", "WHEELUPMOUSE", "WHEELDOWNMOUSE", "TRACKPADPAN", "TRACKPADZOOM",
         "MOUSEROTATE", "MOUSESMARTZOOM", "NDOF_MOTION"}
 
-PT_PX = 12          # düğüm yakalama yarıçapı (piksel)
+PT_PX = 12          # düğüm yakalama yarıçapı (piksel); çizim araçlarında: yeni öğe düğüme bağlanır
 ENT_PX = 8          # öğe yakalama mesafesi (piksel)
+SEL_PT_PX = 22      # Seç aracında daha geniş: yakalamak bağlamaz, yalnızca seçer / sürükler
+SEL_ENT_PX = 14
 HV_DEG = 3.0        # çizgi bu açıdan yakınsa yatay / dikey kabul edilir
 TYPE_CHARS = set("0123456789.,-;")
 UNIT_CHARS = set("mcin")
@@ -345,7 +347,9 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
     # ------------------------------------------------------------------ yakalama
     def hit(self, mx, my, want="any", exclude=()):
         """İmleç altındaki ("P", düğüm) ya da ("E", öğe). want: "P", "E" ya da "any"."""
-        best, bd = None, PT_PX
+        sel = self.tool == "SELECT"
+        ui = bpy.context.preferences.system.ui_scale
+        best, bd = None, (SEL_PT_PX * ui if sel else PT_PX)
         if want in ("any", "P"):
             for pid, xy in self.sk.points.items():
                 if pid in exclude:
@@ -359,7 +363,7 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
             if best:
                 return best
         if want in ("any", "E"):
-            bd = ENT_PX
+            bd = SEL_ENT_PX * ui if sel else ENT_PX
             for eid in self.sk.entities:
                 pts = [self.screen(p) for p in draw.entity_pts(self.sk, eid, 48)]
                 d = _poly_dist(mx, my, pts)

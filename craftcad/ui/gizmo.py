@@ -26,6 +26,10 @@ ARROW_LEN = 1.0     # gizmo birimi (Blender'ın gizmo boyutu tercihine göre öl
 PLANE_SIZE = 0.11
 PLANE_AT = 0.28     # kutunun merkezi, iki okun üstünde bu uzaklıkta
 
+ARROW_PX = 16       # oka bu kadar yakın tık oku tutar (piksel, ekran ölçeğiyle)
+PLANE_PX = 10       # kutunun çevresindeki pay
+POINT_PX = 14       # gizmonun merkezine bu kadar yakın tık noktanındır (serbest sürükleme)
+
 GROUP = []          # çalışan gizmo grubu (düzenleme operatörü tık yerini sorar)
 HOVER = [None]      # imlecin altındaki parça: "X" / "Y" / "Z" / "XY" / "YZ" / "XZ" ya da None
 
@@ -53,24 +57,31 @@ def part_at(region, rv3d, mx, my):
     def scr(m, x, y, z):
         return view3d_utils.location_3d_to_region_2d(region, rv3d, m @ Vector((x, y, z)))
 
-    for kind, key, gz in items:                 # önce kutular: okların arasında dururlar
-        if kind != "plane" or gz.hide:
-            continue
-        m = gz.matrix_world
-        pts = [scr(m, x, y, 0) for x, y in ((-1.3, -1.3), (1.3, -1.3), (1.3, 1.3), (-1.3, 1.3))]
-        if None not in pts and _inside(pts, mx, my):
-            return key
-    best, hit = 9.0, None
+    ui = bpy.context.preferences.system.ui_scale
+    o = scr(items[0][2].matrix_world, 0, 0, 0)
+    if o is None or math.hypot(mx - o.x, my - o.y) < POINT_PX * ui:
+        return None                             # noktanın üstü: serbest sürükleme
+    best, hit = None, None
     for kind, key, gz in items:
-        if kind != "axis" or gz.hide:
+        if gz.hide:
             continue
         m = gz.matrix_world
-        a, b = scr(m, 0, 0, 0.2 * gz.length), scr(m, 0, 0, gz.length * 1.15)
-        if a is None or b is None:
-            continue
-        d = _seg_dist(mx, my, a, b)
-        if d < best:
-            best, hit = d, "XYZ"[key]
+        if kind == "plane":
+            pts = [scr(m, x, y, 0) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+            if None in pts:
+                continue
+            d = 0.0 if _inside(pts, mx, my) else min(
+                _seg_dist(mx, my, a, b) for a, b in zip(pts, pts[1:] + pts[:1]))
+            d = d - 0.5 if d == 0.0 else d      # içindeyken kutu öncelikli
+            lim, name = PLANE_PX * ui, key
+        else:
+            a, b = scr(m, 0, 0, 0), scr(m, 0, 0, gz.length * 1.2)
+            if a is None or b is None:
+                continue
+            d = _seg_dist(mx, my, a, b)
+            lim, name = ARROW_PX * ui, "XYZ"[key]
+        if d < lim and (best is None or d < best):
+            best, hit = d, name
     return hit
 
 
