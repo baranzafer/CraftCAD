@@ -1,5 +1,17 @@
 # Değişiklikler
 
+## 0.3.3 — Teğet aracı düzeltmesi
+
+- **Teğet (T)** aracında iki eğri (spline) seçilince Python hatası çıkıyordu (`math.dist … tuple`).
+  - Sebep: iç / dış teğetlik hesabı yalnızca daire / yay çifti içindir, ama her çiftte
+    çalışıyordu.
+  - Artık bu hesap yalnızca uç paylaşmayan daire / yay çiftinde yapılır. Ortak uçtaki teğetlik
+    birleşim sürekliliğidir (G1); spline ile spline'da da kurulur.
+- Denendi:
+  - 2B ve 3B taslakta ortak uçlu iki spline G1 oldu.
+  - Uç paylaşmayan iki spline açık bir mesajla reddedildi.
+  - İki dairede iç / dış teğetlik eskisi gibi seçildi.
+
 ## 0.3.2 — Taslak danışmanı: hayalet öneriler ve 4 kenar senaryoları
 
 Çizim serbest kalır; Bitir kapısı ve yüzey kapısı değişmez. Eklenti yalnızca önerir, uygulamak

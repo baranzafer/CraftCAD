@@ -1081,7 +1081,10 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
             value = self.sk.points[refs[0]][self.wp_axis]
         elif ctype == "tangent":
             types = [self.sk.entities[r]["type"] for r in refs]
-            if "line" not in types:
+            # iç / dış teğetlik yalnızca uç paylaşmayan daire / yay çiftinde; ortak uçta
+            # teğetlik birleşim sürekliliğidir (spline dahil)
+            if all(t in ("arc", "circle") for t in types) and \
+                    self.sk.shared_end(*refs) is None:
                 c1, c2 = (geom.primitive(self.sk, r) for r in refs)
                 d = math.dist(c1[1], c2[1])
                 ext, inn = abs(d - (c1[2] + c2[2])), abs(d - abs(c1[2] - c2[2]))
