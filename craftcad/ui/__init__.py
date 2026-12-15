@@ -180,6 +180,8 @@ class CRAFTCAD_PT_help(bpy.types.Panel):
             "K Üzerinde · M Orta nokta · F Sabitle",
             "Y Yardımcı · C Eğrilik tarağı",
             "J Birleşim: düğüme tık → G0 / G1 / G2",
+            "Silik halka: belirsiz birleşim (üzerine gel: sebep, öneri)",
+            "Seç aracında halka: hayalet öneri · Tab G1 / G2 · tık uygular",
             "3B: Shift+X/Y/Z çalışma düzlemi",
             "3B: x;y;z yazıp Enter → koordinat",
             "3B: H Eksene paralel · Q Düzlem üstünde",

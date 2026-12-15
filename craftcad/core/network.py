@@ -166,22 +166,42 @@ class Network:
 
 def _loop_issue(chains, meet, pos):
     """n > 4 eğrili tek döngü: en az kırılan köşeyi (büyük olasılıkla bir kenarın iki parçası)
-    gösteren açıklama."""
-    best = None
-    for (a, b), common in meet.items():
-        g = next(iter(common))
-        ca, cb = chains[a], chains[b]
-        ta = ca.ders(ca.nodes[g])[1] * (1 if ca.nodes[g] > 0.5 else -1)    # düğüme gelen
-        tb = cb.ders(cb.nodes[g])[1] * (-1 if cb.nodes[g] > 0.5 else 1)    # düğümden giden
-        c = np.dot(ta, tb) / max(np.linalg.norm(ta) * np.linalg.norm(tb), 1e-30)
-        turn = math.degrees(math.acos(min(max(c, -1.0), 1.0)))
-        if best is None or turn < best[0]:
-            best = (turn, ca.name, cb.name, g)
-    turn, na, nb, g = best
-    return Issue("N7", "error", f"Seçili eğriler {len(chains)} kenarlı bir döngü; yüzey 4 kenar "
-                 f"ister. {na} ile {nb} arasındaki düğüm köşe sayılıyor ({turn:.0f}° kırılıyor): "
-                 "o kenarı tek eğri olarak çizin ya da o düğümden karşı kenara bir eğri çizip "
-                 "iki yama yapın", [pos[g]])
+    gösteren açıklama. Sorunun `loop` alanı döngüyü taşır (4 kenar senaryoları için):
+    {"chains": sıralı zincirler, "corners": [(düğüm, kırılma°)]}; i. köşe chains[i] ile
+    chains[i + 1] arasındadır."""
+    n = len(chains)
+    nb = {i: [] for i in range(n)}
+    for a, b in meet:
+        nb[a].append(b)
+        nb[b].append(a)
+    order = [0]
+    while len(order) < n:
+        nxt = [k for k in nb[order[-1]] if k not in order]
+        if not nxt:
+            break
+        order.append(nxt[0])
+    corners = []
+    for i in range(len(order)):
+        a, b = order[i], order[(i + 1) % len(order)]
+        g = next(iter(meet[(min(a, b), max(a, b))]))
+        corners.append((g, _turn(chains[a], chains[b], g)))
+    k = min(range(len(corners)), key=lambda i: corners[i][1])
+    g, turn = corners[k]
+    na, nb_ = chains[order[k]].name, chains[order[(k + 1) % len(order)]].name
+    issue = Issue("N7", "error", f"Seçili eğriler {n} kenarlı bir döngü; yüzey 4 kenar ister. "
+                  f"{na} ile {nb_} arasındaki düğüm köşe sayılıyor ({turn:.0f}° kırılıyor): "
+                  "o kenarı tek eğri olarak çizin ya da o düğümden karşı kenara bir eğri çizip "
+                  "iki yama yapın", [pos[g]])
+    issue.loop = {"chains": [chains[i] for i in order], "corners": corners}
+    return issue
+
+
+def _turn(ca, cb, g):
+    """İki zincirin ortak ucundaki kırılma açısı (derece; 0: teğet)."""
+    ta = ca.ders(ca.nodes[g])[1] * (1 if ca.nodes[g] > 0.5 else -1)    # düğüme gelen
+    tb = cb.ders(cb.nodes[g])[1] * (-1 if cb.nodes[g] > 0.5 else 1)    # düğümden giden
+    c = np.dot(ta, tb) / max(np.linalg.norm(ta) * np.linalg.norm(tb), 1e-30)
+    return math.degrees(math.acos(min(max(c, -1.0), 1.0)))
 
 
 def chain_keys(sketch, eid):

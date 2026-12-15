@@ -12,7 +12,7 @@ from bpy_extras import view3d_utils
 from mathutils import Vector
 
 from ..core import constraints as C
-from ..core import geom, rules, solver
+from ..core import advise, geom, rules, solver
 from . import draw, store
 
 TOOLS = {
@@ -50,6 +50,9 @@ def tool_for_key(key, dim3):
 
 
 SPLINE_TOOLS = {"SPLINE": "spline", "FITSPLINE": "fitspline"}
+RING_PX = 14        # belirsiz birleşim halkasının yarıçapı (piksel, ekran ölçeğiyle)
+ADVICE_PX = 22      # halkaya bu kadar yakın imleç ipucunu açar
+NODE_CORE_PX = 7    # bundan yakın tık düğümü sürükler; halkada tık öneriyi uygular
 LEVELS = ("Keskin (G0)", "Teğet (G1)", "Pürüzsüz (G2)")
 
 # kısıt araçları: araç -> (kısıt türü, seçim sırası kodları)
@@ -127,6 +130,9 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
         self.drag_pid = None
         self.show_issues = False
         self.comb = False
+        self.adv_hover = None                           # imlecin altındaki belirsiz birleşim
+        self.adv_level = 1                              # önizlenen öneri: 1 G1, 2 G2
+        self.adv_cache = {}
         self.refresh_report()
         if self.align_view and not self.dim3:          # 3B taslakta kullanıcının görünümü kalır
             self.align()
@@ -269,6 +275,11 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
 
     def refresh_report(self):
         self.report_ = rules.check(self.sk)
+        self.advice = advise.ambiguous(self.sk)         # çizim serbest; danışman yalnızca önerir
+        self.adv_cache = {}
+        if getattr(self, "adv_hover", None) is not None and \
+                self.adv_hover.pid not in {a.pid for a in self.advice}:
+            self.adv_hover = None
         self.an = self.report_.analysis
         self.error_ents = set()
         self.error_pts = set()
@@ -548,6 +559,7 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
                 self.refresh_report()
                 return True
             self.update_cursor(mx, my)
+            self.adv_hover = self.advice_at(mx, my)
             if self.tool == "ARC" and len(self.stage) == 2:
                 c = self.sk.points[self.stage[0]]
                 a = math.atan2(self.raw[1] - c[1], self.raw[0] - c[0])
@@ -625,6 +637,9 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
             mode = {"G": "MOVE", "R": "ROTATE", "S": "SCALE"}[t]
             bpy.ops.craftcad.node_transform("INVOKE_DEFAULT", mode=mode)
             return True
+        if t == "TAB" and self.adv_hover is not None and not self.typed:
+            self.adv_level = 2 if self.adv_level == 1 else 1
+            return True
         if t == "ACCENT_GRAVE" and event.ctrl:
             from . import gizmo
             gizmo.SHOW[0] = not gizmo.SHOW[0]
@@ -672,6 +687,9 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
     # ------------------------------------------------------------------ tıklama
     def click(self, event):
         tool = self.tool
+        if tool == "SELECT" and self.adv_hover is not None and not event.shift \
+                and self.advice_dist(self.adv_hover) > NODE_CORE_PX * self.ui:
+            return self.apply_advice()
         if tool == "SELECT":
             if self.hover and self.hover[0] == "P":
                 self.drag_pid = self.hover[1]         # serbest sürükleme; seçilince gizmo da çıkar
@@ -709,6 +727,46 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
             return self.click_junction()
         if tool in PICK:
             return self.click_pick()
+        return True
+
+    # ------------------------------------------------------------------ danışman
+    @property
+    def ui(self):
+        return bpy.context.preferences.system.ui_scale
+
+    def advice_dist(self, a):
+        s = self.screen(a.at)
+        if s is None:
+            return 1e9
+        return math.hypot(self.mouse[0] - s.x, self.mouse[1] - s.y)
+
+    def advice_at(self, mx, my):
+        if self.stage or self.drag_pid is not None:
+            return None
+        best, bd = None, ADVICE_PX * self.ui
+        for a in self.advice:
+            s = self.screen(a.at)
+            if s is None:
+                continue
+            d = math.hypot(mx - s.x, my - s.y)
+            if d < bd:
+                best, bd = a, d
+        return best
+
+    def advice_preview(self, a):
+        key = (a.pid, self.adv_level)
+        if key not in self.adv_cache:
+            self.adv_cache[key] = advise.preview_junction(self.sk, a.a, a.b, self.adv_level)
+        return self.adv_cache[key]
+
+    def apply_advice(self):
+        a = self.adv_hover
+        r = solver.set_junction(self.sk, a.a, a.b, self.adv_level)
+        if not r.ok:
+            self.say(r.message, True)
+            return True
+        self.adv_hover = None
+        self.commit(f"Birleşim: {advise.NAMES[self.adv_level]} (öğe {a.a} – {a.b})")
         return True
 
     def place(self):
@@ -1100,6 +1158,15 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
         if self.comb:
             self.draw_comb()
         self.draw_preview()
+        if self.adv_hover is not None and self.tool == "SELECT":
+            pv = self.advice_preview(self.adv_hover)
+            if pv.sketch is not None:
+                segs = []
+                for eid in pv.changed:
+                    if eid in pv.sketch.entities:
+                        w = draw.entity_world(self.obj, pv.sketch, eid, self.k, self.fr)
+                        segs.extend(draw.ghost_pairs(w))
+                draw.lines(segs, draw.GHOST, 2.5)
 
     def draw_workplane(self):
         """3B çalışma düzlemi: bağ noktası çevresinde eksen renginde ızgara."""
@@ -1208,6 +1275,26 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
         draw.lines(draw.polyline_pairs([self.world(p) for p in geom.sample(pr, 96)]),
                    draw.PREVIEW, 2.0)
 
+    def draw_advice_tip(self, mx, my):
+        a = self.adv_hover
+        rows = [(a.message, draw.ERROR), (a.hint, draw.LABEL)]
+        if self.tool == "SELECT":
+            pv = self.advice_preview(a)
+            name = advise.NAMES[self.adv_level]
+            if pv.sketch is None:
+                rows.append((f"{name} olmaz: {pv.message} · Tab: öteki", draw.ERROR))
+            else:
+                mv = f"düğümler en çok {pv.move:.3g} mm oynar" if pv.move > 1e-6 else \
+                    "düğümler yerinde kalır"
+                rows.append((f"Hayalet: {name} · {mv}", draw.GHOST))
+                rows.append(("Tab: G1 / G2 · Tık (halkaya): uygula · Ctrl+Z: geri al", draw.GLYPH))
+        else:
+            rows.append(("Önizleme ve uygulama Seç aracında (W)", draw.GLYPH))
+        y = my - 26
+        for text, col in rows:
+            draw.text(mx + 18, y, text, col, 12)
+            y -= 17
+
     def draw_pixel(self):
         region = bpy.context.region
         if region != self.region:
@@ -1227,8 +1314,16 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
                     s = self.screen(p)
                     if s is not None:
                         draw.text(s.x + 8, s.y - 4, issue.code, draw.ERROR, 13)
+        for a in self.advice:
+            s = self.screen(a.at)
+            if s is not None:
+                hot = a is self.adv_hover
+                draw.ring(s.x, s.y, RING_PX * self.ui, draw.HOVER if hot else draw.ADVICE,
+                          2.0 if hot else 1.5)
         mx, my = self.mouse
-        if self.typed or self.dim:
+        if self.adv_hover is not None and not (self.typed or self.dim):
+            self.draw_advice_tip(mx, my)
+        elif self.typed or self.dim:
             draw.text(mx + 18, my + 18, self.typed + "_", draw.HOVER, 15)
         elif self.hv and self.tool == "LINE":
             label = {"horizontal": "Y", "vertical": "D"}.get(self.hv, "∥" + self.hv.upper())

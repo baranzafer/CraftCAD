@@ -1,5 +1,40 @@
 # Değişiklikler
 
+## 0.3.2 — Taslak danışmanı: hayalet öneriler ve 4 kenar senaryoları
+
+Çizim serbest kalır; Bitir kapısı ve yüzey kapısı değişmez. Eklenti yalnızca önerir, uygulamak
+kullanıcının tıkıdır.
+
+- **Belirsiz birleşimler:** düzenlerken, sürekliliği bildirilmemiş ve 30°'den az kırılan eğri
+  birleşimleri **silik bir halkayla** gösterilir. Açık köşeler (iki çizgi ya da 30°'den çok
+  kırılan) halka almaz.
+  - Üzerine gelince sebep ve öneri yazar: "Öğe 5 ile 7: 18,1° kırılıyor, süreklilik
+    bildirilmemiş · Öneri: G1 ya da G2; köşe isteniyorsa J ile G0".
+  - **Seç aracında** halkanın üzerindeyken önerinin **hayaleti** görünür: kesikli, açık mavi.
+    Hayalet, kısıt çözücünün taslağın bir kopyasında gerçekten çalıştırılmasıyla hesaplanır;
+    uygulanınca aynı geometri çıkar. Düğümlerin en çok ne kadar oynayacağı yazar.
+  - **Tab** G1 ile G2 arasında geçer. **Halkaya tık** uygular (düğümün tam üstüne tık eskisi gibi
+    sürükler). Ctrl+Z geri alır.
+- **4 kenar senaryoları (Eğri seçerek yüzey):** seçili eğriler 4'ten çok kenarlı tek bir
+  döngüyse senaryolar hayalet olarak gösterilir. **Tab** sonrakine geçer, **Enter** uygular.
+  - **Böl:** köşede biten bir eğri varsa (ör. iki yamanın ara eğrisi) o eğri karşı kenara G2
+    devamla uzatılır, karşı kenar orada ikiye bölünür. Sonuç iki 4 kenarlı yamadır.
+    - Mevcut eğriler yerinde kalır.
+    - Çizgi tam bölünür. Geçiş spline'ı aynı noktalardan geçen iki spline olur; değişim mm
+      olarak yazar.
+    - Uygulanınca 1. yama seçilir: Enter yüzeyi kurar, sonra 2. yama seçilir.
+  - **Birleştir:** en az kırılan köşedeki (45°'ye kadar) iki eğri G1 ile tek kenar olur; çözücü
+    düzeltir ve düğümlerin ne kadar oynayacağı yazar.
+  - Köşesi düzeltilmeden iki parçayı tek kenar sayan bir seçenek bilerek yok: köşe yüzeyde
+    kırışık olurdu.
+  - Bir senaryo yalnızca uygulandıktan sonra taslak kurallardan ve ağ denetiminden geçecekse
+    önerilir.
+- Denendi:
+  - Kullanıcının 5 kenarlı ağında "Böl" seçildi. 10 numaralı eğri karşı kenara uzadı, iki yama
+    geçerli oldu (Coons 2 × 2, sapma 1e-11 mm) ve yüzey kuruldu.
+  - Düzenlemede 18° kırık birleşimde halka, ipucu ve hayalet çıktı; Tab ile G2 seçildi, tıkla
+    uygulandı.
+
 ## 0.3.1 — Eğri seçerek yüzey: düzeltmeler
 
 - **Açık teşhis:** seçili eğriler 4'ten çok kenarlı tek bir döngü oluşturuyorsa (genellikle bir

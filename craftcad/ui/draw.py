@@ -27,6 +27,8 @@ ERROR = (1.00, 0.25, 0.25, 1.0)
 IDLE_DONE = (0.55, 0.70, 0.90, 0.7)
 IDLE_OPEN = (1.00, 0.65, 0.30, 0.8)
 PREVIEW = (1.00, 1.00, 1.00, 0.6)
+GHOST = (0.45, 0.95, 1.00, 0.75)    # danışman önerisi (hayalet)
+ADVICE = (1.00, 0.70, 0.25, 0.45)   # belirsiz birleşim halkası (silik)
 LABEL = (0.90, 0.90, 0.90, 0.9)
 GLYPH = (0.75, 0.85, 0.95, 0.55)
 HULL = (0.70, 0.70, 0.75, 0.45)
@@ -73,6 +75,14 @@ def lines(coords, color, width=2.0):
     batch_for_shader(sh, "LINES", {"pos": coords}).draw(sh)
 
 
+def ring(x, y, r, color, width=1.5, n=32):
+    """Piksel uzayında halka (POST_PIXEL çiziminde)."""
+    import math
+    pts = [(x + r * math.cos(2 * math.pi * i / n), y + r * math.sin(2 * math.pi * i / n), 0.0)
+           for i in range(n + 1)]
+    lines(polyline_pairs(pts), color, width)
+
+
 def points(coords, color, size=7.0):
     if not coords:
         return
@@ -88,6 +98,18 @@ def polyline_pairs(pts, dashed=False):
     for i in range(0, len(pts) - 1, step):
         out.extend((pts[i], pts[i + 1]))
     return out
+
+
+def ghost_pairs(pts, n=60):
+    """Hayalet için kesikli çizgi: kısa çoklu çizgiler (ör. çizgi) önce sıklaştırılır."""
+    pts = [tuple(p) for p in pts]
+    if len(pts) < n:
+        dense = []
+        m = max(1, n // max(len(pts) - 1, 1))
+        for a, b in zip(pts, pts[1:]):
+            dense.extend(tuple(x + (y - x) * i / m for x, y in zip(a, b)) for i in range(m))
+        pts = dense + [pts[-1]]
+    return polyline_pairs(pts, True)
 
 
 def entity_pts(sk, eid, n=96):

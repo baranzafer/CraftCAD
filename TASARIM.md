@@ -63,6 +63,12 @@ Ortak uçta süreklilik: iki öğe de uçtan içeri parametrelendiğinde teğetl
 
 Yardımcı (construction) öğeler E4 / E5 / W2 dışında tutulur.
 
+**Taslak danışmanı** (`core/advise.py`, 0.3.2): çizim serbesttir, kapı değişmez. Danışman
+belirsiz birleşimleri (bildirilmemiş, 30°'den az kırılan) silik halkayla gösterir. Önerileri
+(G1 / G2, 4 kenar senaryoları: Böl / Birleştir) kısıt çözücünün bir kopyada bulduğu kesin sonuç
+olarak hayaletle gösterir; uygulamak kullanıcının tıkıdır. Köşeyi düzeltmeden iki parçayı tek
+kenar sayan öneri yoktur.
+
 N15 (komşuya uydurma, 0.3.0): bir yamanın kenarı komşusuna G1 / G2 ile uydurulacaksa kenarı kesen
 ağ eğrileri düğümde komşuya zaten teğettir (G2'de eğriliği de uyar). Bu, çizimde devam eğrisiyle
 G1 / G2 bildirilerek sağlanır. Uydurma (`core/match.py`) ağ eğrilerinde sıfır olan bir şerit

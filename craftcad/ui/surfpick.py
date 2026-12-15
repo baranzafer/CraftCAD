@@ -3,12 +3,15 @@
 Tık bir ağ eğrisini (G1 / G2 ile bağlı bütün parçalarıyla) seçer ya da bırakır. Her seçimde ağ
 denetlenir; durum ekranın altında yazar, hata yerleri kırmızı gösterilir. Enter yüzeyi kurar.
 Aynı eğri birden çok yamanın ağında kullanılabilir: komşu yamalar ortak kenarı böyle paylaşır.
+
+Seçili eğriler 4'ten çok kenarlı bir döngüyse 4 kenar senaryoları (core.advise) hayalet olarak
+gösterilir: Tab sonrakine geçer, Enter uygular (taslak değişir, Ctrl+Z geri alır).
 """
 
 import bpy
 import numpy as np
 
-from ..core import network
+from ..core import advise, network
 from . import draw, store
 from . import surface as surf
 
@@ -29,8 +32,15 @@ class CRAFTCAD_OT_surface_pick(bpy.types.Operator):
         return context.area is not None and context.area.type == "VIEW_3D" and draw.EDIT is None
 
     def invoke(self, context, event):
-        k = store.mm_per_bu(context)
         self.area = context.area
+        self.load_curves(context)
+        if not self.curves:
+            self.report({"ERROR"}, "Bitmiş taslakta eğri yok")
+            return {"CANCELLED"}
+        return self.start(context)
+
+    def load_curves(self, context):
+        k = store.mm_per_bu(context)
         self.curves = {}                        # (taslak, öğe) -> dünya noktaları (Blender birimi)
         self.sketches = {}
         for obj in context.scene.objects:
@@ -47,9 +57,8 @@ class CRAFTCAD_OT_surface_pick(bpy.types.Operator):
                 pts = draw.entity_pts(sk, eid, 64)
                 self.curves[(obj.name, eid)] = np.array(
                     [tuple(store.to_world(obj, p, k, fr)) for p in pts])
-        if not self.curves:
-            self.report({"ERROR"}, "Bitmiş taslakta eğri yok")
-            return {"CANCELLED"}
+
+    def start(self, context):
         global ACTIVE
         if ACTIVE is not None:                      # önceki seçim aracı açık kaldıysa kapat
             try:
@@ -61,6 +70,7 @@ class CRAFTCAD_OT_surface_pick(bpy.types.Operator):
         self.sel = set()
         self.hover = None
         self.result = None
+        self.scen, self.si = [], 0
         self.status = "Ağın eğrilerine tıklayın"
         self.err = False
         surf.LAST["issues"], surf.LAST["msgs"] = [], []
@@ -93,7 +103,13 @@ class CRAFTCAD_OT_surface_pick(bpy.types.Operator):
             if self.hover is not None:
                 self.toggle(self.hover)
             return {"RUNNING_MODAL"}
+        if event.type == "TAB" and self.scen:
+            self.si = (self.si + (-1 if event.shift else 1)) % len(self.scen)
+            return {"RUNNING_MODAL"}
         if event.type in ("RET", "NUMPAD_ENTER"):
+            if self.scen and (self.result is None or not self.result.ok):
+                self.apply_scenario(context)
+                return {"RUNNING_MODAL"}
             if self.result is None or not self.result.ok:
                 self.err = True                     # sebep zaten durum satırında
                 return {"RUNNING_MODAL"}
@@ -154,8 +170,26 @@ class CRAFTCAD_OT_surface_pick(bpy.types.Operator):
             self.sel |= chain
         self.validate()
 
+    def apply_scenario(self, context):
+        s = self.scen[self.si]
+        for name, sk in s.sketches.items():
+            obj = bpy.data.objects.get(name)
+            if obj is None:
+                continue
+            sk.finished = True
+            store.save(obj, sk)                 # yüzeyleri de yeniden kurar
+        bpy.ops.ed.undo_push(message="CraftCAD: " + s.title)
+        self.load_curves(context)
+        if s.select is not None:
+            self.sel = set(s.select)
+        self.sel = {key for key in self.sel if key in self.curves}
+        self.validate()
+        if self.result is not None and self.result.ok:
+            self.status = "Uygulandı: " + s.title + " · " + self.status
+
     def validate(self):
         self.result = None
+        self.scen, self.si = [], 0
         if not self.sel:
             self.status, self.err = "Ağın eğrilerine tıklayın", False
             surf.LAST["issues"] = []
@@ -171,6 +205,9 @@ class CRAFTCAD_OT_surface_pick(bpy.types.Operator):
             self.err = False
         else:
             self.status, self.err = (msgs[0] if msgs else "Ağ geçerli değil"), True
+            if issues and getattr(issues[0], "loop", None):
+                srcs, _ = surf.sources(names)
+                self.scen, _ = advise.scenarios(srcs, issues[0], set(self.sel))
 
     # ------------------------------------------------------------------ çizim
     def draw_view(self):
@@ -183,16 +220,41 @@ class CRAFTCAD_OT_surface_pick(bpy.types.Operator):
         if self.hover is not None:
             draw.lines(draw.polyline_pairs([tuple(p) for p in self.curves[self.hover]]),
                        draw.HOVER, 4.5)
+        if self.scen:
+            self.draw_ghost(self.scen[self.si])
         gpu.state.blend_set("NONE")
+
+    def draw_ghost(self, s):
+        k = store.mm_per_bu()
+        segs = []
+        for name, eids in s.ghost.items():
+            obj = bpy.data.objects.get(name)
+            sk = s.sketches.get(name)
+            if obj is None or sk is None:
+                continue
+            fr = store.frame(obj)
+            for eid in eids:
+                if eid in sk.entities:
+                    pts = [tuple(store.to_world(obj, p, k, fr)) for p in draw.entity_pts(sk, eid, 96)]
+                    segs.extend(draw.ghost_pairs(pts))
+        draw.lines(segs, draw.GHOST, 2.5)
+        draw.points([tuple(c / k for c in s.at)], draw.GHOST, 12)
 
     def draw_pixel(self):
         width = max(bpy.context.region.width - 120, 200) if bpy.context.region else 800
-        lines = draw.wrap(self.status, 13, width)
+        rows = [(s, draw.ERROR if self.err else draw.FIXED) for s in draw.wrap(self.status, 13, width)]
+        if self.scen:
+            s = self.scen[self.si]
+            head = f"Senaryo {self.si + 1}/{len(self.scen)}: {s.title}"
+            rows += [(t, draw.GHOST) for t in draw.wrap(head + " — " + s.detail, 13, width)]
+            keys = "Tab: sonraki senaryo · Enter: uygula · Tık: eğri seç / bırak · Esc: çık"
+        else:
+            keys = "Tık: eğri seç / bırak · Enter: yüzeyi kur · Esc: çık"
         y = 48
-        draw.text(80, y, "Tık: eğri seç / bırak · Enter: yüzeyi kur · Esc: çık", draw.LABEL, 12)
-        for s in reversed(lines):
+        draw.text(80, y, keys, draw.LABEL, 12)
+        for s, col in reversed(rows):
             y += 20
-            draw.text(80, y, s, draw.ERROR if self.err else draw.FIXED, 13)
+            draw.text(80, y, s, col, 13)
         draw.text(80, y + 24, f"Eğri seçerek yüzey · {len(self.sel)} öğe seçili", draw.LABEL, 14)
 
 
