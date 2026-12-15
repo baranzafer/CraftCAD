@@ -1,5 +1,20 @@
 # Değişiklikler
 
+## 0.3.5 — Yüzeyin görüntü sıklığı
+
+- Yüzey panelinde (CraftCAD: Yüzey → yüzey kutusu) **Görüntü sıklığı** ayarı var: ekrandaki
+  mesh'in her yöndeki bölüm sayısı.
+  - 0 otomatiktir: kontrol ağına göre seçilir, mesh en çok 160 × 160, analiz çizimi en çok
+    200 × 200.
+  - Panel şimdiki bölüm ve yüz sayısını gösterir.
+  - Değiştirince mesh kayıtlı kesin yüzeyden hemen yeniden üretilir; yüzey yeniden kurulmaz.
+    Zebra, Gauss ve ortalama eğrilik çizimi de aynı sıklığı kullanır.
+  - **Yalnızca görüntüdür.** Kesin B-spline yüzey, sapma, alan ve kenar sürekliliği değerleri
+    değişmez.
+- Mesh ve analiz çizimi ızgarası artık numpy ile kuruluyor (Python döngüsü yok).
+- Denendi: kullanıcının ağında 25 600 yüzlü mesh 40 bölümle 1 600 yüze indi (0,01 s); zebra
+  temiz.
+
 ## 0.3.4 — "Ağdan yüzey" donması ve G1 birleşimli raylar
 
 - **Donma giderildi.** Kullanıcının ağında (yaklaşık 11 m'lik eğriler) "Ağdan yüzey" Blender'ı

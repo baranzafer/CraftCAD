@@ -117,28 +117,61 @@ def depends_on(obj_name, other_name):
     return False
 
 
+def resolution(obj, surf, analysis_view=False):
+    """Görüntü mesh'inin bölüm sayısı (nu, nv). Objenin `craftcad_res` ayarı 0 ise otomatik:
+    kontrol ağına göre (mesh: 6 kat, 24–160; analiz çizimi: 8 kat, 48–200). Yalnızca görüntüdür:
+    kesin yüzey ve analiz değerleri bundan etkilenmez."""
+    r = int(getattr(obj, "craftcad_res", 0) or 0)
+    if r > 0:
+        return r, r
+    f, lo, hi = (8, 48, 200) if analysis_view else (6, 24, 160)
+    return (int(min(max(surf.P.shape[0] * f, lo), hi)),
+            int(min(max(surf.P.shape[1] * f, lo), hi)))
+
+
+def grid_quads(nu, nv):
+    """(nu × nv) ızgaranın dörtgenleri (köşe indisleri), numpy ile."""
+    w = nv + 1
+    i, j = np.meshgrid(np.arange(nu), np.arange(nv), indexing="ij")
+    a = (i * w + j).ravel()
+    return np.stack([a, a + w, a + w + 1, a + 1], axis=1)
+
+
 def write_mesh(obj, surf):
     k = store.mm_per_bu()
-    nu = int(min(max(surf.P.shape[0] * 6, 24), 160))
-    nv = int(min(max(surf.P.shape[1] * 6, 24), 160))
+    nu, nv = resolution(obj, surf)
     pts, nrm = surf.mesh(nu, nv)
     verts = (pts / k).reshape(-1, 3)
-    faces = []
-    w = nv + 1
-    for i in range(nu):
-        for j in range(nv):
-            a = i * w + j
-            faces.append((a, a + w, a + w + 1, a + 1))
+    quads = grid_quads(nu, nv)
     me = obj.data
     me.clear_geometry()
-    me.from_pydata(verts.tolist(), [], faces)
+    me.vertices.add(len(verts))
+    me.vertices.foreach_set("co", verts.astype(np.float32).ravel())
+    me.loops.add(quads.size)
+    me.loops.foreach_set("vertex_index", quads.astype(np.int32).ravel())
+    me.polygons.add(len(quads))
+    me.polygons.foreach_set("loop_start", np.arange(0, quads.size, 4, dtype=np.int32))
     me.update()
-    me.polygons.foreach_set("use_smooth", [True] * len(faces))
+    me.polygons.foreach_set("use_smooth", np.ones(len(quads), dtype=bool))
     try:
         me.normals_split_custom_set_from_vertices(nrm.reshape(-1, 3).tolist())
     except (AttributeError, RuntimeError):
         pass
     me.update()
+
+
+def res_changed(obj, context):
+    """Görüntü sıklığı değişti: mesh'i kayıtlı kesin yüzeyden yeniden üret (yeniden kurmadan)."""
+    if not is_surface(obj):
+        return
+    d = data(obj)
+    if d.get("nurbs"):
+        write_mesh(obj, S.TensorSurface.from_dict(d["nurbs"]))
+    from . import surfview
+    surfview._batches.pop(obj.name, None)
+    for area in context.screen.areas if context.screen else ():
+        if area.type == "VIEW_3D":
+            area.tag_redraw()
 
 
 def store_result(obj, names, res, msgs, curves=None):
@@ -359,6 +392,12 @@ class CRAFTCAD_PT_surface(bpy.types.Panel):
             for m in d.get("messages", [])[:6]:
                 box.label(text=m, icon="CANCEL")
         box.operator("craftcad.surface_rebuild", icon="FILE_REFRESH")
+        if d.get("nurbs"):
+            nu, nv = resolution(obj, S.TensorSurface.from_dict(d["nurbs"]))
+            row = box.row()
+            row.prop(obj, "craftcad_res", text="Görüntü sıklığı")
+            box.label(text=f"Görüntü: {nu} × {nv} bölüm · {nu * nv} yüz "
+                           f"({'otomatik' if not obj.craftcad_res else 'elle'}; 0: otomatik)")
         r = d.get("report")
         if r:
             rb = lay.box()

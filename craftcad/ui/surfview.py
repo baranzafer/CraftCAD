@@ -94,15 +94,16 @@ def _world(obj, pts_mm, nrm=None):
 
 
 def _batch(obj, mode):
-    key = (obj.get(store.REV, 0), mode, tuple(round(c, 9) for r in obj.matrix_world for c in r))
+    key = (obj.get(store.REV, 0), mode, int(getattr(obj, "craftcad_res", 0) or 0),
+           tuple(round(c, 9) for r in obj.matrix_world for c in r))
     hit = _batches.get(obj.name)
     if hit and hit[0] == key:
         return hit[1]
     S = _surface(obj)
     if S is None:
         return None
-    nu = int(min(max(S.P.shape[0] * 8, 48), 200))
-    nv = int(min(max(S.P.shape[1] * 8, 48), 200))
+    from .surface import grid_quads, resolution
+    nu, nv = resolution(obj, S, analysis_view=True)
     us, vs = np.linspace(0, 1, nu + 1), np.linspace(0, 1, nv + 1)
     K, H, n = analysis.curvature(S, us, vs)
     pts = S.grid(us, vs)
@@ -111,12 +112,8 @@ def _batch(obj, mode):
     else:
         cols, LIMIT[mode] = analysis.colormap(K if mode == "GAUSS" else H)
     p, nn = _world(obj, pts.reshape(-1, 3), n.reshape(-1, 3))
-    w = nv + 1
-    idx = []
-    for i in range(nu):
-        for j in range(nv):
-            a = i * w + j
-            idx += [(a, a + w, a + w + 1), (a, a + w + 1, a + 1)]
+    q = grid_quads(nu, nv)
+    idx = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]).astype(np.int32).tolist()
     b = batch_for_shader(_get_shader(), "TRIS",
                          {"pos": p.astype(np.float32).tolist(),
                           "nor": nn.astype(np.float32).tolist(),

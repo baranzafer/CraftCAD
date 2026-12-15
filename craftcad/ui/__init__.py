@@ -214,6 +214,12 @@ def register():
         default="NONE")
     bpy.types.Scene.craftcad_zebra = bpy.props.FloatProperty(
         name="Şerit sıklığı", default=12.0, min=2.0, max=80.0)
+    bpy.types.Object.craftcad_res = bpy.props.IntProperty(
+        name="Görüntü sıklığı",
+        description=("Yüzeyin ekrandaki mesh'inin her yöndeki bölüm sayısı (0: otomatik). "
+                     "Yalnızca görüntüdür: kesin yüzey ve analiz değerleri değişmez. Görünüm "
+                     "ağırlaşıyorsa azaltın"),
+        default=0, min=0, max=400, soft_max=200, update=surface.res_changed)
     draw.register()
     ribbon.register()
 
@@ -224,5 +230,6 @@ def unregister():
     surfview.clear()
     del bpy.types.Scene.craftcad_analysis
     del bpy.types.Scene.craftcad_zebra
+    del bpy.types.Object.craftcad_res
     for c in reversed(classes):
         bpy.utils.unregister_class(c)
