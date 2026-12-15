@@ -14,6 +14,7 @@ from ..core.surface import TensorSurface
 from . import store
 
 LIMIT = {}          # mod -> son çizilen renk ölçeği
+DEVSTAT = {}        # obje adı -> (en büyük |sapma|, ortalama |sapma|) mm, referanstan
 _batches = {}       # obje adı -> (anahtar, batch)
 _cont = {}          # (a, rev, b, rev, kenar, kenar) -> süreklilik
 _shader = None
@@ -94,7 +95,9 @@ def _world(obj, pts_mm, nrm=None):
 
 
 def _batch(obj, mode):
+    from . import refmesh
     key = (obj.get(store.REV, 0), mode, int(getattr(obj, "craftcad_res", 0) or 0),
+           refmesh.VERSION[0] if mode == "DEV" else 0,
            tuple(round(c, 9) for r in obj.matrix_world for c in r))
     hit = _batches.get(obj.name)
     if hit and hit[0] == key:
@@ -107,11 +110,21 @@ def _batch(obj, mode):
     us, vs = np.linspace(0, 1, nu + 1), np.linspace(0, 1, nv + 1)
     K, H, n = analysis.curvature(S, us, vs)
     pts = S.grid(us, vs)
+    p, nn = _world(obj, pts.reshape(-1, 3), n.reshape(-1, 3))
     if mode == "ZEBRA":
         cols = np.ones(pts.shape[:2] + (4,))
+    elif mode == "DEV":
+        if refmesh.refs():
+            d = refmesh.signed(p) * store.mm_per_bu()
+            a = np.abs(d)
+            DEVSTAT[obj.name] = (float(a.max()), float(a.mean()))
+            cols, LIMIT[mode] = analysis.colormap(d, max(float(a.max()), 1e-3))
+        else:
+            DEVSTAT.pop(obj.name, None)
+            cols = np.ones((len(p), 4))
+            LIMIT[mode] = None
     else:
         cols, LIMIT[mode] = analysis.colormap(K if mode == "GAUSS" else H)
-    p, nn = _world(obj, pts.reshape(-1, 3), n.reshape(-1, 3))
     q = grid_quads(nu, nv)
     idx = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]).astype(np.int32).tolist()
     b = batch_for_shader(_get_shader(), "TRIS",

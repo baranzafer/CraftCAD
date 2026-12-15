@@ -4,7 +4,7 @@ import bpy
 
 from ..core import constraints as C
 from ..core import rules, solver
-from . import draw, edit, gizmo, ribbon, transform, store, surface, surfpick, surfview
+from . import draw, edit, gizmo, refmesh, ribbon, transform, store, surface, surfpick, surfview
 
 _report_cache = {}      # obje adı -> (rev, rapor)
 
@@ -186,6 +186,7 @@ class CRAFTCAD_PT_help(bpy.types.Panel):
             "3B: x;y;z yazıp Enter → koordinat",
             "3B: H Eksene paralel · Q Düzlem üstünde",
             "3B: başka taslağa yakala → bağlı düğüm",
+            "3B: Shift+Tab referans yüzeye yakala · şeritte İzdüşür",
             "Sayı yaz + Enter: uzunluk / çap / yarıçap",
             "Ctrl+Z / Ctrl+Shift+Z · B Görünümü hizala",
             "Enter Bitir (kurallar geçerse) · Esc Çık",
@@ -199,7 +200,7 @@ classes = (
     CRAFTCAD_OT_finish,
     CRAFTCAD_PT_sketch,
     CRAFTCAD_PT_help,
-) + edit.classes + surface.classes + surfpick.classes + ribbon.classes + transform.classes + gizmo.classes
+) + edit.classes + surface.classes + surfpick.classes + ribbon.classes + transform.classes + gizmo.classes + refmesh.classes
 
 
 def register():
@@ -210,7 +211,8 @@ def register():
         items=[("NONE", "Yok", "Analiz gösterilmez"),
                ("ZEBRA", "Zebra", "Yansıma şeritleri: kırık şerit G0, köşeli şerit G1 kenarı"),
                ("GAUSS", "Gauss", "Gauss eğriliği K (kesin türevlerden)"),
-               ("MEAN", "Ortalama", "Ortalama eğrilik H (kesin türevlerden)")],
+               ("MEAN", "Ortalama", "Ortalama eğrilik H (kesin türevlerden)"),
+               ("DEV", "Sapma", "Yüzeyin referans mesh'ten işaretli uzaklığı (mm)")],
         default="NONE")
     bpy.types.Scene.craftcad_zebra = bpy.props.FloatProperty(
         name="Şerit sıklığı", default=12.0, min=2.0, max=80.0)
@@ -220,12 +222,14 @@ def register():
                      "Yalnızca görüntüdür: kesin yüzey ve analiz değerleri değişmez. Görünüm "
                      "ağırlaşıyorsa azaltın"),
         default=0, min=0, max=400, soft_max=200, update=surface.res_changed)
+    refmesh.register()
     draw.register()
     ribbon.register()
 
 
 def unregister():
     ribbon.unregister()
+    refmesh.unregister()
     draw.unregister()
     surfview.clear()
     del bpy.types.Scene.craftcad_analysis

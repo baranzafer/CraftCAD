@@ -1,5 +1,34 @@
 # Değişiklikler
 
+## 0.3.7 — Referans mesh: retopoloji için yakalama, izdüşüm ve sapma
+
+Kötü topolojili bir mesh'in üstüne temiz, kesin eğriler çizmek için. Mesh yalnızca kalıptır:
+geometriye girmez, taslağa yalnızca kesin koordinatlar yazılır.
+
+- **Referans yapma:** "CraftCAD: Referans" panelinde *Referans Yap* seçili mesh'leri referans
+  yapar; listedeki ✕ kaldırır. Taslak ve CraftCAD yüzeyi referans olamaz. Mesh değişiklikleri
+  (değiştiriciler dahil) kendiliğinden izlenir.
+- **Yüzeye yakalama (3B taslak):** referans varsa açık başlar; **Shift+Tab** ya da şeritteki
+  mıknatıs düğmesi açar / kapatır.
+  - Çizgi, CV spline ve geçen spline çizerken imleç referansın görünen yüzüne yakalanır
+    (imleçte ◆ ve obje adı). Taslağın kendi düğüm ve eğrileri önceliklidir.
+  - Seç aracında düğüm sürüklenirken de yüzeyde kayar.
+- **İzdüşür (şeritte, 3B):** seçili eğri ve düğümleri referansa indirir.
+  - Eğri yay uzunluğuyla eşit aralıklı *n* noktaya bölünür (panelde, varsayılan 12), noktalar
+    izdüşer, eğri bu noktalardan geçen **kesin geçiş spline'ı** olur. Az nokta daha pürüzsüz,
+    çok nokta daha sadık.
+  - Uç düğümler korunur, komşu eğriler bağlı kalır. Çizgi spline'a dönünce anlamsızlaşan
+    kısıtları (yatay, paralel vb.) düşer; birleşim sürekliliği ve üzerinde kısıtları kalır.
+  - Yön: *Görünüş* (bakış yönünde, görünen yüze) ya da *En yakın*.
+  - Sonuç satırı eğrinin referanstan **en büyük sapmasını** mm olarak yazar. Yeniden basmak
+    eğriyi yeniden örnekleyip izdüşürür.
+  - Eğrinin bir kısmı referansın dışına düşerse o eğri değişmeden kalır.
+- **Sapma analizi:** Yüzey panelindeki analizde yeni **Sapma** modu: yüzeyin referanstan
+  işaretli uzaklığı (kırmızı dışarıda, mavi içeride), ölçek ve yüzey kutusunda en büyük /
+  ortalama sapma mm. Yalnızca bilgidir; yüzeyin kurulmasını engellemez.
+- Denendi: 16 × 8 yüzlü kaba kürede çizilen çizgi 12 noktayla 0,08 mm, 30 noktayla 0,04 mm
+  sapmayla izdüştü; küre 10 mm kayınca sapma analizi kendiliğinden güncellendi.
+
 ## 0.3.6 — 3B taslakta Blender kısayolları ve çalışma düzlemi derinliği
 
 - **X / Y / Z** (Shift'siz) çalışma düzleminin yönünü seçer: X → YZ, Y → XZ, Z → XY düzlemi.

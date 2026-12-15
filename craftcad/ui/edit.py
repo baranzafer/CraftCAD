@@ -13,7 +13,7 @@ from mathutils import Vector
 
 from ..core import constraints as C
 from ..core import advise, geom, rules, solver
-from . import draw, store
+from . import draw, refmesh, store
 
 TOOLS = {
     # ad: (Türkçe ad, kısayol)
@@ -122,6 +122,10 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
         self.wp_origin = (0.0, 0.0, 0.0)
         self.wp_pin = None                              # derinlik seçildiğindeki aşama (anchor'a bak)
         self.depth = None                               # X / Y / Z sonrası derinlik seçimi
+        self.on_ref = None                              # imleç referans yüzeye yakalandı (obje adı)
+        if self.dim3:
+            refmesh.invalidate()
+        self.ref_snap = self.dim3 and bool(refmesh.refs())
         self.reset_stage()
         self.selection = set()
         self.hover = None
@@ -347,10 +351,12 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
             text += f" · {self.msg}"
         if self.dim3:
             text += f" · çalışma düzlemi {PLANE_NAMES[self.wp_axis]}"
+            if self.ref_snap:
+                text += " · referansa yakala"
         self.title = text
         if self.dim3:
             keys = ("W Seç · G Taşı · R Döndür · S Ölçekle · L Çizgi · V CV spline · I Geçen spline · "
-                    "X/Y/Z Çalışma düzlemi + derinlik · "
+                    "X/Y/Z Çalışma düzlemi + derinlik · Shift+Tab Referansa yakala · "
                     "x;y;z yaz: koordinat · D Ölçü · H Eksene paralel · Q Düzlem üstünde · "
                     "P Paralel · U Dik · E Eşit · T Teğet · Shift+T G2 · J Birleşim · K Üzerinde · "
                     "M Orta · F Sabitle · Shift+Y Yardımcı · C Tarak · Del Sil · Enter Bitir · Esc Çık")
@@ -441,7 +447,24 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
             return constraints3d.closest_on(cur, xy)[0]
         return geom.nearest_point(self.sk, eid, xy)
 
+    def ref_hit(self, mx, my):
+        """İmleç ışınının referans yüzeyde vurduğu nokta (taslak mm) ya da None; yakalanan
+        obje `on_ref`'e yazılır. Aynı imleç konumu için önbellekli."""
+        key = (mx, my, tuple(c for r in self.rv3d.perspective_matrix for c in r), refmesh.VERSION[0])
+        if getattr(self, "_ref_key", None) != key:
+            o = view3d_utils.region_2d_to_origin_3d(self.region, self.rv3d, (mx, my))
+            d = view3d_utils.region_2d_to_vector_3d(self.region, self.rv3d, (mx, my))
+            h = refmesh.ray(o, d)
+            self._ref_key = key
+            self._ref_val = (store.to_sketch(self.obj, h[0], self.k, self.fr, 3), h[2]) if h else None
+        if self._ref_val is None:
+            self.on_ref = None
+            return None
+        self.on_ref = self._ref_val[1]
+        return self._ref_val[0]
+
     def update_cursor(self, mx, my):
+        self.on_ref = None
         raw = self.mouse_to_sketch(mx, my)
         self.raw = raw
         self.cursor = raw
@@ -466,6 +489,8 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
             self.cursor = self.nearest_on(self.hover[1], raw)
         elif self.hover and self.hover[0] in ("XP", "XE"):
             self.cursor = self.external_target(self.hover, raw)[0]
+        elif self.ref_snap and self.tool in ("LINE", "SPLINE", "FITSPLINE") and                 self.ref_hit(mx, my) is not None:
+            self.cursor = self.ref_hit(mx, my)
         elif self.dim3 and self.tool == "LINE" and self.stage:
             s = self.sk.points[self.stage[0]]
             d = [r - q for r, q in zip(raw, s)]
@@ -562,7 +587,9 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
         if t == "MOUSEMOVE":
             self.mouse = (mx, my)
             if self.drag_pid is not None:
-                target = self.mouse_to_sketch(mx, my)
+                target = self.ref_hit(mx, my) if self.ref_snap else None
+                if target is None:
+                    target = self.mouse_to_sketch(mx, my)
                 if not solver.drag(self.sk, self.drag_pid, target):
                     self.say("Bu yöne sürüklenemez: kısıtlar izin vermiyor", True)
                 self.refresh_report()
@@ -645,6 +672,9 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
             mode = {"G": "MOVE", "R": "ROTATE", "S": "SCALE"}[t]
             bpy.ops.craftcad.node_transform("INVOKE_DEFAULT", mode=mode)
             return True
+        if t == "TAB" and event.shift and self.dim3:
+            self.toggle_snap()
+            return True
         if t == "TAB" and self.adv_hover is not None and not self.typed:
             self.adv_level = 2 if self.adv_level == 1 else 1
             return True
@@ -674,6 +704,76 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
             self.update_cursor(mx, my)
             return True
         return False
+
+    # ------------------------------------------------------------------ referans yüzey
+    def toggle_snap(self):
+        if not refmesh.refs():
+            self.ref_snap = False
+            self.say("Referans mesh yok: CraftCAD: Referans panelinden bir mesh'i referans yapın", True)
+            return
+        self.ref_snap = not self.ref_snap
+        self.say("Referans yüzeye yakalama " + ("açık" if self.ref_snap else "kapalı"))
+        self.update_cursor(*self.mouse)
+
+    def _proj_fn(self, mode):
+        k, fr = self.k, self.fr
+        vi = self.rv3d.view_matrix.inverted()
+        cam, vdir = vi.translation, -vi.col[2].xyz
+        objs = refmesh.refs()
+
+        def proj(points):
+            out = []
+            for q in points:
+                w = self.world(q)
+                if mode == "NEAREST":
+                    h = refmesh.nearest(w, objs)
+                elif self.rv3d.is_perspective:
+                    h = refmesh.ray(cam, (w - cam).normalized(), objs)
+                else:
+                    h = refmesh.ray(w - vdir * 1e4, vdir, objs)
+                out.append(None if h is None else store.to_sketch(self.obj, h[0], k, fr, 3))
+            return out
+        return proj
+
+    def ref_dist(self, points):
+        objs = refmesh.refs()
+        out = []
+        for q in points:
+            h = refmesh.nearest(self.world(q), objs)
+            out.append(h[2] * self.k if h else 0.0)
+        return out
+
+    def project_selected(self):
+        """Seçili eğri ve düğümleri referans yüzeye izdüşürür; eğriler kesin geçiş spline'ı olur."""
+        from ..core import project
+        if not self.dim3:
+            self.say("İzdüşüm 3B taslakta", True)
+            return True
+        if not refmesh.refs():
+            self.say("Referans mesh yok: CraftCAD: Referans panelinden bir mesh'i referans yapın", True)
+            return True
+        eids = [r for k, r in self.selection if k == "E"]
+        pids = [r for k, r in self.selection if k == "P"]
+        if not eids and not pids:
+            self.say("Önce Seç aracıyla izdüşecek eğri ya da düğümleri seçin (Shift ile çoklu)", True)
+            return True
+        sc = bpy.context.scene
+        self.reset_stage()
+        res = project.project(self.sk, eids, pids, sc.craftcad_proj_n, self._proj_fn(sc.craftcad_proj_dir))
+        r = solver.solve(self.sk)
+        dev = project.deviation(self.sk, res.entities, self.ref_dist)
+        msg = f"İzdüşüldü: {len(res.entities)} eğri"
+        if res.points:
+            msg += f", {res.points} düğüm"
+        if res.entities:
+            msg += f" · referanstan en çok {dev:.3g} mm"
+        if not r.ok:
+            msg += " · kısıtlar tam sağlanamadı"
+        if res.missed:
+            msg += f" · {len(res.missed)} atlandı: {res.missed[0][1]}"
+        self.selection = {("E", e) for e in res.entities if e in self.sk.entities} |             {("P", p) for p in pids if p in self.sk.points}
+        self.commit(msg, bool(res.missed) or not r.ok)
+        return True
 
     # ------------------------------------------------------------------ çalışma düzlemi derinliği
     def start_depth(self, axis, base, mx, my):
@@ -1270,6 +1370,8 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
         if self.dim3:
             self.draw_workplane()
             self.draw_external_hover()
+            if self.on_ref and self.tool != "SELECT" and not self.hover:
+                draw.points([self.world(self.cursor)], draw.GHOST, 9)
         if self.comb:
             self.draw_comb()
         self.draw_preview()
@@ -1458,6 +1560,8 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
             draw.text(mx + 16, my + 14, label, draw.GLYPH, 13)
         elif self.hover and self.hover[0] in ("XP", "XE"):
             draw.text(mx + 16, my + 14, "@ " + self.hover[1], draw.HOVER, 12)
+        elif self.on_ref and self.tool != "SELECT":
+            draw.text(mx + 16, my + 14, "◆ " + self.on_ref, draw.GHOST, 12)
         x0, y = 80, 112                         # sol alt: Blender'ın kendi yazılarından uzak
         dof = self.an.dof
         head = "Tam kısıtlı" if dof == 0 and self.sk.entities else f"DOF {dof}"

@@ -375,6 +375,12 @@ class CRAFTCAD_PT_surface(bpy.types.Panel):
         elif mode in ("GAUSS", "MEAN") and surfview.LIMIT.get(mode):
             unit = "1/mm²" if mode == "GAUSS" else "1/mm"
             ab.label(text=f"Ölçek: ±{surfview.LIMIT[mode]:.3g} {unit} (mavi − · kırmızı +)")
+        elif mode == "DEV":
+            from . import refmesh
+            if not refmesh.refs():
+                ab.label(text="Referans mesh yok (CraftCAD: Referans paneli)", icon="INFO")
+            elif surfview.LIMIT.get("DEV"):
+                ab.label(text=f"Ölçek: ±{surfview.LIMIT['DEV']:.3g} mm (mavi içeride · kırmızı dışarıda)")
         if mode != "NONE":
             ab.label(text="Ortak kenar: yeşil G2 · sarı G1 · kırmızı G0 · mor açık")
 
@@ -398,6 +404,10 @@ class CRAFTCAD_PT_surface(bpy.types.Panel):
             row.prop(obj, "craftcad_res", text="Görüntü sıklığı")
             box.label(text=f"Görüntü: {nu} × {nv} bölüm · {nu * nv} yüz "
                            f"({'otomatik' if not obj.craftcad_res else 'elle'}; 0: otomatik)")
+        dv = surfview.DEVSTAT.get(obj.name)
+        if context.scene.craftcad_analysis == "DEV" and dv:
+            box.label(text=f"Referanstan sapma: en çok {dv[0]:.3g} mm · ortalama {dv[1]:.3g} mm",
+                      icon="MOD_SHRINKWRAP")
         r = d.get("report")
         if r:
             rb = lay.box()

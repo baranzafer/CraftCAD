@@ -101,6 +101,15 @@ craftcad/
 - Taslak verisi: bir Empty objesinin `craftcad_sketch` özel özelliğinde JSON.
 - Taslak düzlemi = objenin dünya matrisi (ölçek yok sayılır). Taslak objeyle taşınır.
 
+### Referans mesh (0.3.7)
+
+Kötü topolojili bir mesh'i temize çekmek için mesh **yalnızca kalıptır**: geometriye, ağa ve
+kurallara girmez. Yakalanan ya da izdüşen nokta taslağa kesin koordinat olarak yazılır, mesh'le
+canlı bağ (kısıt) kurulmaz; mesh'in yüzey normali üçgenlemeye bağlıdır, çözücü ona yaslanırsa
+kesinlik biter. İzdüşen eğri çoklu çizgi olarak saklanmaz: n noktadan geçen kesin geçiş
+spline'ı oturtulur, referanstan en büyük sapması yazılır. Yüzeyin referanstan işaretli
+uzaklığı "Sapma" analiziyle renkle ve sayıyla gösterilir; bilgi verir, kapı değildir.
+
 ## 5. Yol haritası
 
 | Sürüm | İçerik | Bitti sayılma ölçütü |
@@ -112,6 +121,7 @@ craftcad/
 | **0.2.0** | Eğri seçerek yüzey; zebra, Gauss / ortalama eğrilik; yamalar arası kenar sürekliliği ölçümü | Ortak kenarın G0 / G1 / G2'si sayıyla ve renkle |
 | **0.2.1–0.2.6** | Taslak araçları araç satırında; düğüm taşıma gizmosu (eksen okları, düzlem kutusu); görünür araç durumu ve sonraki tık ipucu | Hangi aracın seçili olduğu ve sonraki tıkın ne yapacağı her an görünür; şerit tıkı çizime geçmez |
 | **0.3.0** | Yamalar arası G1 / G2'yi kurma (komşu yamaya teğet / eğrilik koşullu Gordon) | Ortak kenar G2, zebra kırılmadan |
+| **0.3.7** | Referans mesh (retopoloji): yüzeye yakalama, izdüşüm + kesin spline oturtma, yüzeyin referanstan sapması | Mesh geometriye girmez; sapma mm olarak raporlanır |
 | 0.4.0 | Dikme ile katı (kapalı kabuk); raylı loft | Hacim SolidCraft ile tolerans içinde |
 
 ## 6. Doğruluk hakemi: SolidCraft

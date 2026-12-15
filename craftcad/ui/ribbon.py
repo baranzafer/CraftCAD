@@ -80,6 +80,11 @@ class CRAFTCAD_OT_edit_cmd(bpy.types.Operator):
         ("DELETE", "Sil", "Seçili öğeyi ya da düğümü siler (X)"),
         ("COMB", "Eğrilik Tarağı", "Eğrilerin eğrilik tarağını açar / kapatır (C)"),
         ("ALIGN", "Görünümü Hizala", "Görünümü taslak düzlemine çevirir (B)"),
+        ("SNAP", "Referansa Yakala", "3B: çizerken ve sürüklerken imleç referans mesh'in yüzeyine "
+                 "yakalanır; nokta kesin koordinat olarak yazılır (Shift+Tab)"),
+        ("PROJECT", "İzdüşür", "3B: seçili eğri ve düğümleri referans mesh'e izdüşürür. Eğri, "
+                    "panelde seçilen sayıda noktadan geçen kesin spline olur; referanstan sapması "
+                    "yazılır (yön ve nokta sayısı: CraftCAD: Referans paneli)"),
     ]
     cmd: bpy.props.EnumProperty(items=CMDS)
 
@@ -98,6 +103,10 @@ class CRAFTCAD_OT_edit_cmd(bpy.types.Operator):
         elif self.cmd == "COMB":
             e.comb = not e.comb
             e.say("Eğrilik tarağı " + ("açık" if e.comb else "kapalı"))
+        elif self.cmd == "SNAP":
+            e.toggle_snap()
+        elif self.cmd == "PROJECT":
+            e.project_selected()
         else:
             e.align()
         e.status(context)
@@ -159,6 +168,10 @@ def draw_sketch_tools(self, context):
     for name in MODIFY:
         _tool(row, name, e.dim3)
     row.operator("craftcad.edit_cmd", text="", icon="X").cmd = "DELETE"
+    if e.dim3:
+        row = _group(lay, "Referans")
+        row.operator("craftcad.edit_cmd", text="", icon="SNAP_ON" if e.ref_snap else "SNAP_OFF", depress=e.ref_snap).cmd = "SNAP"
+        row.operator("craftcad.edit_cmd", text="İzdüşür", icon="MOD_SHRINKWRAP").cmd = "PROJECT"
     row = _group(lay, "Kısıtla")
     for name in CONSTRAIN:
         _tool(row, name, e.dim3)
