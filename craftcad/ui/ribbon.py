@@ -200,6 +200,8 @@ def ensure_workspace(context, activate=True):
         ws.name = WS
         ws[PROP] = 1
     configure(ws)
+    from . import fcbar
+    fcbar.apply_style()
     if activate:
         win.workspace = ws
     return ws
@@ -259,6 +261,10 @@ def draw_tabs(self, context):
         lay.separator(type="LINE")
     else:
         lay.separator_spacer()
+    from . import look
+    p = look.addon_prefs()
+    if p is not None:
+        lay.prop(p, "ribbon_style", expand=True)
     sp = context.space_data
     row = lay.row(align=True)
     row.prop(sp.overlay, "show_overlays", text="", icon="OVERLAY")

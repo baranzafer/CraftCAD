@@ -1,5 +1,24 @@
 # Değişiklikler
 
+## 0.2.3 — Deneme: FluidCAD görünümlü çizilmiş şerit (C seçeneği)
+
+- **İki şerit biçemi** (başlıktaki "Blender | FluidCAD" düğmesiyle ya da eklenti tercihlerinden):
+  - **Blender** (varsayılan): şerit Blender'ın kendi düğmeleriyle başlıkta; tıkı Blender
+    yönlendirir.
+  - **FluidCAD** (deneme): şerit FluidCAD'in arayüzüyle görünümün üstüne GPU ile çizilir. 48 px
+    üst çubuk (marka, sekmeler), 56 px araç çubuğu; 28 px FluidCAD ikonu ve altında 10 px yazı,
+    etkin araç yumuşak mavi, gruplar arasında ince ayraç, yeşil çerçeveli **Taslağı Bitir**,
+    üzerine gelince ipucu. İkonlar birebir FluidCAD'in ikonları; karşılığı olmayanlar (G2,
+    tarak, hizala, yeni 3B taslak, yeniden kur, zebra, Gauss) kendi çizimimiz. Üst çubuktaki
+    **Blender Şeridi** düğmesi geri döndürür.
+- Çizilmiş şeritte tıkı eklenti yakalar. Güvence: şeridin dikdörtgenindeki her fare olayı
+  şeride aittir; taslak düzenleme ve eğri seçerek yüzey olayı önce şeride sorar, hiçbir araç
+  çalışmıyorken olayları pencere düzeyinde bir gözcü yakalar. Gerçek fare olaylarıyla
+  denendi: Çizgi aracı açıkken şeridin boş yerine tık nokta koymaz, görünüme tık çizgiyi
+  başlatır; araç yokken şeride tık nesne seçimini bozmaz.
+- FluidCAD biçeminde CraftCAD görünümünün Blender başlıkları, yön küpü ve sol üstteki görünüm
+  yazısı gizlenir (şeridin altında kalırlardı); Blender biçemine dönünce geri gelir.
+
 ## 0.2.2 — FluidCAD ikonları, IBM Plex Sans, İlk Harfi Büyük başlıklar
 
 - **İkonlar:** şeritteki ikonların çoğu artık FluidCAD'in ikonları (MIT;

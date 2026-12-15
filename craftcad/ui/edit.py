@@ -494,6 +494,10 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
             else:
                 self.finish(context, False)
             return {"FINISHED"}
+        if self.drag_pid is None:
+            from . import fcbar
+            if fcbar.consume(context, event):           # çizilmiş şeridin olayı: çizime gitmez
+                return {"PASS_THROUGH"} if event.type == "MOUSEMOVE" else {"RUNNING_MODAL"}
         if event.type in PASS or event.type.startswith("NDOF") or (
                 event.type.startswith("NUMPAD_") and event.type != "NUMPAD_ENTER"
                 and not self.typed):

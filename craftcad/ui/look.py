@@ -72,6 +72,11 @@ def _update(self, context):
     apply(self)
 
 
+def _style_update():
+    from . import fcbar
+    fcbar.apply_style()
+
+
 class CRAFTCAD_AP_prefs(bpy.types.AddonPreferences):
     bl_idname = ROOT
 
@@ -85,9 +90,17 @@ class CRAFTCAD_AP_prefs(bpy.types.AddonPreferences):
     title_weight: bpy.props.IntProperty(
         name="Başlık kalınlığı", default=700, min=400, max=700, update=_update,
         description="Panel başlıklarının kalınlığı")
+    ribbon_style: bpy.props.EnumProperty(
+        name="Şerit",
+        items=[("BLENDER", "Blender", "Şerit Blender'ın kendi düğmeleriyle başlıkta çizilir: tık "
+                                      "Blender tarafından yönlendirilir"),
+               ("FLUIDCAD", "FluidCAD", "Deneme: şerit FluidCAD görünümüyle görünümün üstüne "
+                                        "çizilir; tıkı eklenti yakalar")],
+        default="BLENDER", update=lambda self, ctx: _style_update())
 
     def draw(self, context):
         col = self.layout.column()
+        col.prop(self, "ribbon_style", expand=True)
         col.prop(self, "use_font")
         sub = col.column()
         sub.active = self.use_font

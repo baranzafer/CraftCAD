@@ -4,7 +4,7 @@ import bpy
 
 from ..core import constraints as C
 from ..core import rules, solver
-from . import draw, edit, look, ribbon, store, surface, surfpick, surfview
+from . import draw, edit, fcbar, look, ribbon, store, surface, surfpick, surfview
 
 _report_cache = {}      # obje adı -> (rev, rapor)
 
@@ -214,9 +214,11 @@ def register():
     draw.register()
     look.register()
     ribbon.register()
+    fcbar.register()
 
 
 def unregister():
+    fcbar.unregister()
     ribbon.unregister()
     look.unregister()
     draw.unregister()
