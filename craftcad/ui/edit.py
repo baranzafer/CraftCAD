@@ -129,10 +129,14 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
         if self.align_view and not self.dim3:          # 3B taslakta kullanıcının görünümü kalır
             self.align()
         draw.EDIT = self
-        sp = context.space_data                         # taslak araçları araç satırında görünür
+        from . import shell
+        sp = context.space_data
         self.tool_header_was = sp.show_region_tool_header
-        sp.show_region_tool_header = True
+        if not shell.active(context):                   # taslak araçları araç satırında görünür
+            sp.show_region_tool_header = True
         wm = context.window_manager
+        if hasattr(wm, "craftcad_tab"):
+            wm.craftcad_tab = "SKETCH"
         wm.modal_handler_add(self)
         self.status(context)
         draw.redraw_all()
@@ -499,6 +503,10 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
             else:
                 self.finish(context, False)
             return {"FINISHED"}
+        if self.drag_pid is None:
+            from . import shell
+            if shell.consume(context, event):          # çizilmiş arayüzün olayı: çizime gitmez
+                return {"PASS_THROUGH"} if event.type == "MOUSEMOVE" else {"RUNNING_MODAL"}
         if event.type in PASS or event.type.startswith("NDOF") or (
                 event.type.startswith("NUMPAD_") and event.type != "NUMPAD_ENTER"
                 and not self.typed):
@@ -744,7 +752,7 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
             self.reset_stage()
             self.say(f"Spline için en az {need} nokta gerekir", True)
             return True
-        sp = self.sk.add_spline(self.stage, kind)
+        sp = self.sk.add_spline(self.stage, kind, cons=draw.OPTS["cons"])
         bad = self.apply_pending()
         self.reset_stage()
         self.commit("CV spline" if kind == "spline" else "Noktalardan geçen spline")
@@ -788,7 +796,7 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
             self.hover = None
         closing = self.hover is not None and self.hover[0] == "P"
         end = self.place()
-        line = self.sk.add_line(start, end)
+        line = self.sk.add_line(start, end, cons=draw.OPTS["cons"])
         self.apply_pending()
         if self.hv and self.dim3:
             self.auto("along_axis", [line], self.hv)
@@ -810,7 +818,7 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
         r = diameter / 2 if diameter else math.dist(c, self.cursor)
         if r < 1e-6:
             return True
-        circ = self.sk.add_circle(self.stage[0], r)
+        circ = self.sk.add_circle(self.stage[0], r, cons=draw.OPTS["cons"])
         self.apply_pending()
         if through is not None and diameter is None:
             self.auto("point_on", [through, circ])
@@ -849,8 +857,9 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
         else:
             self.hover = None
             end = self.sk.add_point(c[0] + r * math.cos(a), c[1] + r * math.sin(a))
-        arc = self.sk.add_arc(self.stage[0], start, end) if self.arc_acc > 0 else \
-            self.sk.add_arc(self.stage[0], end, start)
+        cons = draw.OPTS["cons"]
+        arc = self.sk.add_arc(self.stage[0], start, end, cons=cons) if self.arc_acc > 0 else \
+            self.sk.add_arc(self.stage[0], end, start, cons=cons)
         self.apply_pending()
         solver.solve(self.sk)
         if self.arc_radius:
@@ -1043,11 +1052,14 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
             w = draw.entity_world(self.obj, self.sk, eid, k, fr)
             draw.lines(draw.polyline_pairs(w, e.get("cons")), self.entity_color(eid),
                        1.5 if e.get("cons") else 2.5)
+        if draw.OPTS["axes"] and not self.dim3:
+            self.draw_axes()
         free, fixed = [], []
         for pid, xy in self.sk.points.items():
             (free if pid in self.an.free_points else fixed).append(self.world(xy))
-        draw.points(free, (1, 1, 1, 0.9), 6)
-        draw.points(fixed, draw.FIXED, 6)
+        if draw.OPTS["points"]:
+            draw.points(free, (1, 1, 1, 0.9), 6)
+            draw.points(fixed, draw.FIXED, 6)
         if self.hover and self.hover[0] == "P":
             draw.points([self.world(self.sk.points[self.hover[1]])], draw.HOVER, 11)
         for pid in self.picks:
@@ -1068,6 +1080,15 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
         if self.comb:
             self.draw_comb()
         self.draw_preview()
+
+    def draw_axes(self):
+        """Taslak düzleminin X (kırmızı) ve Y (yeşil) eksenleri: orijinden geçen uzun çizgiler."""
+        L = max(self.rv3d.view_distance * self.k * 4, 1000.0)
+        o = self.world((0.0, 0.0))
+        draw.lines([self.world((-L, 0.0)), o], (0.95, 0.25, 0.3, 0.35), 1.0)
+        draw.lines([o, self.world((L, 0.0))], (0.95, 0.25, 0.3, 0.8), 1.5)
+        draw.lines([self.world((0.0, -L)), o], (0.45, 0.85, 0.2, 0.35), 1.0)
+        draw.lines([o, self.world((0.0, L))], (0.45, 0.85, 0.2, 0.8), 1.5)
 
     def draw_workplane(self):
         """3B çalışma düzlemi: bağ noktası çevresinde eksen renginde ızgara."""
@@ -1186,8 +1207,9 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
             if s is None:
                 continue
             if con["type"] in C.DIMENSIONS:
-                draw.text(s.x + 6, s.y + 6, label, draw.LABEL, 13)
-            else:
+                if draw.OPTS["dims"]:
+                    draw.text(s.x + 6, s.y + 6, label, draw.LABEL, 13)
+            elif draw.OPTS["glyphs"]:
                 draw.text(s.x + 4, s.y - 14, label, draw.GLYPH, 11)
         if self.show_issues:
             for issue in self.report_.errors:
@@ -1203,7 +1225,11 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
             draw.text(mx + 16, my + 14, label, draw.GLYPH, 13)
         elif self.hover and self.hover[0] in ("XP", "XE"):
             draw.text(mx + 16, my + 14, "@ " + self.hover[1], draw.HOVER, 12)
-        x0, y = 80, 112                         # sol alt: Blender'ın kendi yazılarından uzak
+        from . import shell
+        if shell.active():                      # CraftCAD çalışma alanı: durum çipinin üstü
+            x0, y = shell.info_origin(bpy.context.preferences.system.ui_scale)
+        else:
+            x0, y = 80, 112                     # sol alt: Blender'ın kendi yazılarından uzak
         dof = self.an.dof
         head = "Tam kısıtlı" if dof == 0 and self.sk.entities else f"DOF {dof}"
         draw.text(x0, y, f"Taslak düzenleniyor: {self.obj.name}  ·  {head}", draw.FREE, 12)

@@ -99,7 +99,7 @@ craftcad/
 | 0.0.3 | 3B taslak; düzlem üstünde, delme, eksene paralel; düğüm sürekliliği | Örnek ağ hatasız |
 | **0.1.0** | Ağ denetleyici; Coons ve Gordon yüzeyi; süreklilik raporu | Alan ve kenar değerleri SolidCraft ile tolerans içinde |
 | **0.2.0** | Eğri seçerek yüzey; zebra, Gauss / ortalama eğrilik; yamalar arası kenar sürekliliği ölçümü | Ortak kenarın G0 / G1 / G2'si sayıyla ve renkle |
-| **0.2.1–0.2.4** | Taslak araçları araç satırında; görünür araç durumu ve sonraki tık ipucu | Hangi aracın seçili olduğu ve sonraki tıkın ne yapacağı her an görünür; şerit tıkı çizime geçmez |
+| **0.2.1–0.2.5** | Taslak araçları araç satırında, CraftCAD çalışma alanı (MitCad düzeni); görünür araç durumu ve sonraki tık ipucu | Hangi aracın seçili olduğu ve sonraki tıkın ne yapacağı her an görünür; şerit tıkı çizime geçmez |
 | 0.3.0 | Yamalar arası G1 / G2'yi kurma (komşu yamaya teğet / eğrilik koşullu Gordon) | Ortak kenar G2, zebra kırılmadan |
 | 0.4.0 | Dikme ile katı (kapalı kabuk); raylı loft | Hacim SolidCraft ile tolerans içinde |
 
@@ -115,9 +115,10 @@ davranışı** referans alınır.
 - **Değişiklik kuralı (kalıcı):** istenen her değişiklik, temel ilkeyle (kesin ve tamamen
   hesaplanabilir çizgilerden kusursuz yüzey) çelişiyor ya da onu zayıflatıyorsa önce riskleri
   (sezgi + SolidCraft / Inventor iş akışı) kullanıcıya bildirilir; karar ondan sonra uygulanır.
-- Arayüz Blender'ın kendi görünümündedir: eklenti Layout'ta çalışır, tema / font / çalışma
-  alanı değiştirmez. Taslak araçları düzenlerken görünümün araç satırında, Blender düğme ve
-  ikonlarıyla; tık çizime geçmez.
+- Arayüz (0.2.5): ayrı **CraftCAD** çalışma alanında MitCad düzeni (şerit, Tarayıcı, görünüm
+  küpü, Taslak Paleti, görünüm çubuğu), MitCad ikonlarıyla, GPU ile çizilir; tık çizime geçmez.
+  Blender'ın teması / fontu ve öbür çalışma alanları değişmez; Layout'ta taslak araçları
+  görünümün araç satırında (0.2.4) kalır. Sol alttaki araç / tık bilgisi korunur.
 - Davranışlar Inventor / SolidWorks gibi sezgisel. Blender eksen renkleri (X kırmızı, Y yeşil,
   Z mavi). Kısayollar Blender'ınkilerle çakışmaz.
 - Her sürüm: manifestte sürüm artar, `DEGISIKLIKLER.md` güncellenir, `dist/` zip'i yenilenir,

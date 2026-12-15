@@ -42,6 +42,8 @@ GLYPHS = {
 
 _handles = []
 _cache = {}         # obje adı -> (rev, taslak): her karede JSON okumamak için
+# taslak paletinin gösterim ayarları (oturum boyunca)
+OPTS = {"cons": False, "dims": True, "glyphs": True, "points": True, "axes": True}
 EDIT = None         # düzenleme oturumu (edit.CRAFTCAD_OT_sketch_edit örneği) ya da None
 
 

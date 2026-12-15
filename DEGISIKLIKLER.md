@@ -1,5 +1,35 @@
 # Değişiklikler
 
+## 0.2.5 — CraftCAD çalışma alanı: MitCad düzeninde arayüz
+
+- **Ayrı çalışma alanı "CraftCAD":** eklenti açılınca kurulur ve ona geçilir. Ekranda yalnızca 3B
+  görünüm var (Outliner, Özellikler, zaman çizelgesi yok); Blender'ın görünüm başlığı, araç
+  kutusu, yön küpü ve görünüm yazısı yerine MitCad düzeninde GPU ile çizilen arayüz; koyu
+  görünüm arka planı (yalnızca bu çalışma alanında). Blender'ın teması, fontu ve öbür çalışma
+  alanları değişmez; Layout'ta 0.2.4'teki araç satırı aynen çalışır.
+- **Sol üst kart:** CraftCAD / Tasarım ▾ — Blender Layout'a dönüş, kenar paneli (N), tercihler.
+- **Şerit:** üstte sekmeler (Yüzey, İncele, Çizim; etkin sekme mavi) ve **Komut ara** (bütün
+  CraftCAD komutlarında arama). Altta gruplar: ikon + yazı, grup adı ▾ tıklanınca komut listesi.
+  - Çizim (düzenlerken): Yarat (Çizgi, Daire, Yay, CV Spline, Geçen Spline, Ölçü), Değiştir
+    (Yardımcı, Sil), Kısıtlamalar (küçük ikon ızgarası), İnceleme (Tarak, Hizala), Seç, Taslağı
+    Sonlandır (Bitir, Kapat). Düzenlemiyorken: Yeni Taslak (XY, XZ, YZ, 3B), Düzenle, Bitir.
+  - Yüzey: Eğri Seçerek, Ağdan Yüzey, Yeniden Kur, Örnek Ağ. İncele: Kapalı, Zebra, Gauss,
+    Ortalama.
+- **Tarayıcı:** taslaklar ve yüzeyler ağacı; göz (gizle / göster), tık seçer, taslağa çift tık
+  düzenler; taslağın yanında durum noktası (yeşil bitti, turuncu bitmedi).
+- **Görünüm küpü:** yüze tık o görünüme geçer, küpü sürüklemek döndürür; ana görünüm, 90°
+  döndürme okları, sağa / sola çevirme, kaydır ve yakınlaştır düğmeleri; X / Y / Z eksenleri.
+- **Taslak Paleti** (düzenlerken sağ altta): serbestlik derecesi, kural durumu; Yardımcı çiz
+  (yeni öğeler yardımcı geometri), Ölçüleri / Eksenleri / Kısıtları / Noktaları göster, Eğrilik
+  tarağı, 3B taslakta çalışma düzlemi; **Taslağı Bitir** ve **Kapat**.
+- **Alt orta görünüm çubuğu:** Sığdır, Bak (taslak düzlemine), Görünüm stili, Izgara,
+  Perspektif / dik. Sol altta durum çipi ve korunan araç bilgisi (Araç, Tık: …); sağ altta sürüm.
+- **İkonlar:** MitCad ikon seti (MIT; `craftcad/icons/mitcad/LICENSE.txt`), SVG'den koyu temaya
+  renklendirilerek taranır (`core/svgraster.py`, numpy; ekran ölçeğinde keskin).
+- Tık güvencesi 0.2.3'teki gibi: çizilmiş kartların üstündeki fare olayı çizime gitmez.
+  Gerçek fare olaylarıyla denendi: araç düğmesi aracı değiştirir ve öğe eklemez, palet ayarı,
+  küp yüzü, sekme ve Bitir çalışır.
+
 ## 0.2.4 — Sade arayüz: Layout'ta, Blender'ın kendi görünümüyle
 
 - **Geri alınanlar:** FluidCAD görünümlü çizilmiş şerit ve FluidCAD ikonları, IBM Plex Sans
