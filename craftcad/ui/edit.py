@@ -129,9 +129,10 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
         if self.align_view and not self.dim3:          # 3B taslakta kullanıcının görünümü kalır
             self.align()
         draw.EDIT = self
+        sp = context.space_data                         # taslak araçları araç satırında görünür
+        self.tool_header_was = sp.show_region_tool_header
+        sp.show_region_tool_header = True
         wm = context.window_manager
-        if hasattr(wm, "craftcad_tab"):
-            wm.craftcad_tab = "SKETCH"
         wm.modal_handler_add(self)
         self.status(context)
         draw.redraw_all()
@@ -163,6 +164,10 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
             context.window_manager.event_timer_remove(self._timer)
             self._timer = None
         context.workspace.status_text_set(None)
+        try:
+            self.area.spaces.active.show_region_tool_header = self.tool_header_was
+        except (ReferenceError, AttributeError):
+            pass
         draw.redraw_all()
         bpy.ops.ed.undo_push(message="CraftCAD taslak")
 
@@ -494,10 +499,6 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
             else:
                 self.finish(context, False)
             return {"FINISHED"}
-        if self.drag_pid is None:
-            from . import fcbar
-            if fcbar.consume(context, event):           # çizilmiş şeridin olayı: çizime gitmez
-                return {"PASS_THROUGH"} if event.type == "MOUSEMOVE" else {"RUNNING_MODAL"}
         if event.type in PASS or event.type.startswith("NDOF") or (
                 event.type.startswith("NUMPAD_") and event.type != "NUMPAD_ENTER"
                 and not self.typed):
@@ -1185,7 +1186,7 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
             if s is None:
                 continue
             if con["type"] in C.DIMENSIONS:
-                draw.text(s.x + 6, s.y + 6, label, draw.DIM, 13)
+                draw.text(s.x + 6, s.y + 6, label, draw.LABEL, 13)
             else:
                 draw.text(s.x + 4, s.y - 14, label, draw.GLYPH, 11)
         if self.show_issues:

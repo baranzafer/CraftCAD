@@ -1,5 +1,21 @@
 # Değişiklikler
 
+## 0.2.4 — Sade arayüz: Layout'ta, Blender'ın kendi görünümüyle
+
+- **Geri alınanlar:** FluidCAD görünümlü çizilmiş şerit ve FluidCAD ikonları, IBM Plex Sans
+  arayüz fontu (Blender'ın fontu varsayılana döndü; eklenti artık fontu değiştirmez), ayrı
+  CraftCAD çalışma alanı, SolidCraft renkleri ve koyu görünüm arka planı, kendi çizdiğimiz
+  ikonlar. Taslak renkleri 0.2.0'daki hâline döndü.
+- Eklenti diğer eklentiler gibi **Layout**'ta çalışır; başlığa ve çalışma alanlarına dokunmaz.
+- **Taslak araçları:** taslak düzenlenirken 3B görünümün araç satırında (tool header),
+  Blender'ın araç ayarlarının yerine Blender'ın kendi ikonlarıyla görünür: başta **Bitir /
+  Kapat**, sonra Oluştur, Değiştir, Kısıtla, İncele. Etkin aracın düğmesi basılı. Araç satırı
+  kapalıysa düzenleme süresince açılır, bitince eski hâline döner.
+- Korunanlar: ikinci taslakta düğmelerin kaybolması hatasının düzeltmesi, yeni taslağın Seç
+  aracıyla açılması, görünümde "Araç" ve "Tık: …" ipucu, araç satırına / panele tıkın çizime
+  geçmemesi, şeritteki Sil'in yalnız seçili öğeyi silmesi.
+- Düzeltme: Sil / Tarak / Hizala düğmelerinin ipucu metni hata veriyordu.
+
 ## 0.2.3 — Deneme: FluidCAD görünümlü çizilmiş şerit (C seçeneği)
 
 - **İki şerit biçemi** (başlıktaki "Blender | FluidCAD" düğmesiyle ya da eklenti tercihlerinden):

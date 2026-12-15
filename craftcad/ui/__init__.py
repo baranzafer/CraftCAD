@@ -4,7 +4,7 @@ import bpy
 
 from ..core import constraints as C
 from ..core import rules, solver
-from . import draw, edit, fcbar, look, ribbon, store, surface, surfpick, surfview
+from . import draw, edit, ribbon, store, surface, surfpick, surfview
 
 _report_cache = {}      # obje adı -> (rev, rapor)
 
@@ -104,8 +104,6 @@ class CRAFTCAD_PT_sketch(bpy.types.Panel):
         for p, name in (("XY", "XY üst"), ("XZ", "XZ ön"), ("YZ", "YZ sağ")):
             row.operator("craftcad.new_sketch", text=name).plane = p
         col.operator("craftcad.new_sketch", text="3B taslak", icon="EMPTY_AXIS").plane = "3D"
-        if not ribbon.in_workspace(context):
-            lay.operator("craftcad.workspace", icon="WORKSPACE")
 
         obj = context.active_object
         if not store.is_sketch(obj):
@@ -167,7 +165,7 @@ class CRAFTCAD_PT_help(bpy.types.Panel):
     def draw(self, context):
         col = self.layout.column(align=True)
         for line in (
-            "Araçlar üst şeritte (CraftCAD çalışma alanı)",
+            "Düzenlerken araçlar görünümün araç satırında",
             "W Seç / sürükle · X Sil",
             "L Çizgi · O Daire · A Merkezli yay",
             "S CV spline · I Noktalardan geçen spline",
@@ -212,15 +210,11 @@ def register():
     bpy.types.Scene.craftcad_zebra = bpy.props.FloatProperty(
         name="Şerit sıklığı", default=12.0, min=2.0, max=80.0)
     draw.register()
-    look.register()
     ribbon.register()
-    fcbar.register()
 
 
 def unregister():
-    fcbar.unregister()
     ribbon.unregister()
-    look.unregister()
     draw.unregister()
     surfview.clear()
     del bpy.types.Scene.craftcad_analysis
