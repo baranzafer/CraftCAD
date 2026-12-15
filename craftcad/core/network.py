@@ -93,19 +93,54 @@ class Piece:
         return f"{self.src}:{self.eid}"
 
 
-class Chain:
-    """Bir ağ eğrisi: G1 / G2 birleşimlerle eklenmiş öğeler. Parametre uzunluk paylarıyla."""
+def _piece_breaks(pc):
+    """Spline parçasının iç düğümleri: [(u, süreklilik)] (derece − katlılık)."""
+    if pc.kind not in ("spline", "fitspline"):
+        return []
+    U, p = list(pc.cv.U), pc.cv.p
+    inner = [u for u in U if 1e-12 < u < 1 - 1e-12]
+    out = []
+    for u in sorted(set(inner)):
+        cont = p - inner.count(u)
+        if cont < 3:
+            out.append((u, cont))
+    return out
 
-    def __init__(self, parts):
+
+class Chain:
+    """Bir ağ eğrisi: G1 / G2 birleşimlerle eklenmiş öğeler.
+
+    Zincir parametresi parçalara uzunluk paylarıyla dağılır. Çok parçalı zincirde her parça
+    5. derece bir polinomla (φ) yeniden parametrelenir. Böylece birleşimde hız eşit olur (C1); G2
+    birleşimde teğet yönlü ivme de sıfırlanır, yani zincir orada C2 olur. Parça parametresiyle
+    hız birleşimde sıçrardı ve ortak düğüm vektörüne oturtma bunu yakalayamazdı. Parça içinde
+    φ polinomdur: oturtma hızlı yakınsar.
+
+    `breaks`: [(t, süreklilik)], eğrinin parametrik kırılmaları: birleşimler ve parça içi spline
+    düğümleri (C^(p − katlılık))."""
+
+    def __init__(self, parts, levels=()):
         self.parts = parts                              # [(Piece, ters mi)]
         lens = np.array([p.length for p, _ in parts])
+        self.total = float(lens.sum())
         self.cum = np.concatenate(([0.0], np.cumsum(lens) / lens.sum()))
         self.cum[-1] = 1.0
+        levels = list(levels) + [2] * (len(parts) - 1 - len(levels))
+        self.phi = [None] * len(parts)                  # parça: (φ, φ', φ'') polinomları
+        cont = [3] * len(parts)
+        if len(parts) > 1:
+            for k in range(len(parts)):
+                self.phi[k], cont[k] = self._reparam(k)
+        self.breaks = [(float(self.cum[k + 1]), min(levels[k], cont[k], cont[k + 1]))
+                       for k in range(len(parts) - 1)]
+        for k, (pc, _) in enumerate(parts):
+            for u, c in _piece_breaks(pc):
+                self.breaks.append((float(self._to_chain(k, u)), c))
+        self.breaks.sort()
         self.nodes = {}                                 # küresel düğüm -> t
         for k, (pc, rev) in enumerate(parts):
             for g, s in pc.nodes.items():
-                t = self.cum[k] + (1 - s if rev else s) * (self.cum[k + 1] - self.cum[k])
-                self.nodes.setdefault(g, t)
+                self.nodes.setdefault(g, self._to_chain(k, s))
         p0, r0 = parts[0]
         p1, r1 = parts[-1]
         self.start = p0.end if r0 else p0.start
@@ -116,6 +151,51 @@ class Chain:
         self.flipped = not self.flipped
         self.start, self.end = self.end, self.start
         self.nodes = {g: 1.0 - t for g, t in self.nodes.items()}
+        self.breaks = [(1.0 - t, c) for t, c in reversed(self.breaks)]
+
+    # ---- parça yeniden parametrelemesi
+    def _reparam(self, k):
+        """k. parça için zincir yönünde u = φ(τ) (ters parçada u = 1 − φ). Uçlarda zincir hızı
+        toplam uzunluğa eşit, teğet yönlü ivme sıfır. Dönüş: ((φ, φ', φ''), süreklilik)."""
+        P = np.polynomial.Polynomial
+        pc, rev = self.parts[k]
+        span = self.cum[k + 1] - self.cum[k]
+        ends = []
+        for u in ((1.0, 0.0) if rev else (0.0, 1.0)):
+            _, d1, d2 = pc.ders(u)
+            v2 = max(float(np.dot(d1, d1)), 1e-300)
+            m = self.total * span / math.sqrt(v2)
+            a = (1.0 if rev else -1.0) * m * m * float(np.dot(d1, d2)) / v2
+            ends.append((m, a))
+        (m0, a0), (m1, a1) = ends
+        H = [P([0, 1, 0, -6, 8, -3]), P([0, 0, .5, -1.5, 1.5, -.5]), P([0, 0, 0, .5, -1, .5]),
+             P([0, 0, 0, -4, 7, -3]), P([0, 0, 0, 10, -15, 6])]
+        tau = np.linspace(0.0, 1.0, 201)
+        for phi, c in ((m0 * H[0] + a0 * H[1] + a1 * H[2] + m1 * H[3] + H[4], 3),
+                       (P([0, m0, 3 - 2 * m0 - m1, m0 + m1 - 2]), 1),
+                       (P([0, 1]), 0)):
+            d = phi.deriv()
+            if np.all(d(tau) > 0):
+                return (phi, d, d.deriv()), c
+        return (P([0, 1]), P([1]), P([0])), 0
+
+    def _to_chain(self, k, s):
+        """k. parçanın kendi parametresi s -> zincir parametresi."""
+        rev = self.parts[k][1]
+        span = self.cum[k + 1] - self.cum[k]
+        target = 1.0 - s if rev else s
+        if self.phi[k] is None:
+            tau = target
+        else:
+            phi, d, _ = self.phi[k]
+            lo, hi = 0.0, 1.0                           # φ artan: ikiye böl, Newton ile bitir
+            for _ in range(50):
+                mid = (lo + hi) / 2
+                lo, hi = (mid, hi) if phi(mid) < target else (lo, mid)
+            tau = (lo + hi) / 2
+            for _ in range(3):
+                tau -= (phi(tau) - target) / max(d(tau), 1e-300)
+        return self.cum[k] + span * min(max(tau, 0.0), 1.0)
 
     def ders(self, t):
         t = min(max(t, 0.0), 1.0)
@@ -128,13 +208,16 @@ class Chain:
         k = int(np.searchsorted(self.cum, t, side="right") - 1)
         k = min(max(k, 0), len(self.parts) - 1)
         span = self.cum[k + 1] - self.cum[k]
-        s = (t - self.cum[k]) / span
+        tau = (t - self.cum[k]) / span
         pc, rev = self.parts[k]
-        if rev:
-            c, d1, d2 = pc.ders(1.0 - s)
-            return [c, -d1 / span, d2 / span ** 2]
-        c, d1, d2 = pc.ders(s)
-        return [c, d1 / span, d2 / span ** 2]
+        if self.phi[k] is None:
+            f, df, ddf = tau, 1.0, 0.0
+        else:
+            phi, d, dd = self.phi[k]
+            f, df, ddf = float(phi(tau)), float(d(tau)), float(dd(tau))
+        sg = -1.0 if rev else 1.0
+        c, d1, d2 = pc.ders(1.0 - f if rev else f)
+        return [c, sg * d1 * df / span, (d2 * df * df + sg * d1 * ddf) / span ** 2]
 
     def point(self, t):
         return self.ders(t)[0]
@@ -332,6 +415,7 @@ def check(sources, only=None):
     # ---- zincirler: G1 / G2 birleşimlerden geçer
     link = {}                                           # (parça, düğüm) -> [parça]
     cuts = []                                           # (parça, düğüm): sınırda kesilen eğri
+    jlevel = {}                                         # {parça çifti}: 1 G1, 2 G2
     for name, sk, _ in sources:
         for c in sk.constraints.values():
             if c["type"] not in JOIN or len(c["refs"]) != 2:
@@ -351,6 +435,7 @@ def check(sources, only=None):
             g = gid(name, j)
             link.setdefault((a, g), []).append(b)
             link.setdefault((b, g), []).append(a)
+            jlevel[frozenset((a, b))] = 2 if c["type"] == "curvature" else 1
     for (pk, g), others in link.items():
         if len(others) > 1:
             issues.append(Issue("N5", "error", f"{pieces[pk].name}: bir uçta birden çok eğriyle "
@@ -377,7 +462,7 @@ def check(sources, only=None):
             g = pn.end if pn.start == g else pn.start
             key = nxt
         # serbest uç g'den ileri yürü
-        parts = []
+        parts, levels = [], []
         while True:
             pc = pieces[key]
             rev = pc.start != g
@@ -386,8 +471,10 @@ def check(sources, only=None):
             g = pc.start if rev else pc.end
             if (key, g) not in link:
                 break
-            key = link[(key, g)][0]
-        chains.append(Chain(parts))
+            nxt = link[(key, g)][0]
+            levels.append(jlevel.get(frozenset((key, nxt)), 2))
+            key = nxt
+        chains.append(Chain(parts, levels))
 
     owner = {id(pc): k for k, c in enumerate(chains) for pc, _ in c.parts}
     for pc, g in cuts:

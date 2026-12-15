@@ -1,5 +1,25 @@
 # Değişiklikler
 
+## 0.3.4 — "Ağdan yüzey" donması ve G1 birleşimli raylar
+
+- **Donma giderildi.** Kullanıcının ağında (yaklaşık 11 m'lik eğriler) "Ağdan yüzey" Blender'ı
+  26–60 s kilitliyordu. Ölçüm 46 s'nin yüzey alanı hesabındaki tek bir `einsum` çağrısında
+  geçtiğini gösterdi; çağrı ara toplamları birleştirmiyordu. Hesap iki ardışık çarpıma çevrildi:
+  aynı sonuç, toplam **3 s**.
+- **G1 ile birleşen raylar artık yüzey veriyor.** Önceden aynı ağ "sapma 2,08 mm" ile
+  reddediliyordu.
+  - Sebep: iki parçalı eğri, parça parametresiyle gezilince birleşimde hız sıçrıyordu. Ortak
+    düğüm vektörüne oturtma bunu yakalayamıyordu.
+  - Çok parçalı ağ eğrisinin her parçası artık 5. derece bir polinomla yeniden
+    parametreleniyor: birleşimde hız eşit (C1), G2 birleşimde ivme de sürekli (C2).
+  - G1 birleşim, ortak düğüm vektörüne iki kat düğüm olarak ekleniyor: eğrinin gerçek eğrilik
+    sıçraması orada.
+  - Eğrilerin parametrik kırılmaları da düğüm olarak ekleniyor: spline iç düğümleri ve
+    kesişimlerdeki yeniden parametreleme kırılmaları.
+  - Sonuç: sapma 0,00005 mm (sınır 0,001 mm).
+- Gerileme testi: metre ölçeğinde, ortası G1 olan raylı ağ; zincir birleşimde C1, yüzey sınır
+  içinde ve hızlı.
+
 ## 0.3.3 — Teğet aracı düzeltmesi
 
 - **Teğet (T)** aracında iki eğri (spline) seçilince Python hatası çıkıyordu (`math.dist … tuple`).

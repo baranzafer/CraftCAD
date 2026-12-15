@@ -234,3 +234,44 @@ def test_external_link_across_sketches():
     us = np.linspace(0, 1, 201)
     pts = S.grid(us, us).reshape(-1, 3)
     assert np.min(np.linalg.norm(pts - np.array([50, 0, 20.0]), axis=1)) < 0.2
+
+
+def test_g1_joined_rails_at_large_scale_fit_fast():
+    """Ortada G1 ile birleşen iki parçalı raylar, metre ölçeğinde (kullanıcı ağı 0.3.4):
+    zincir birleşimde C1 olmalı, oturtma sınır içinde ve hızlı kalmalı."""
+    import time
+    s = Sketch(dim=3)
+    P = {}
+
+    def pt(x, y, z):
+        if (x, y) not in P:
+            P[(x, y)] = s.add_point(x, y, z)
+        return P[(x, y)]
+
+    xs = (0.0, 2700.0, 3750.0)
+    rails = []
+    for i, x in enumerate(xs):
+        z0 = 2000 + 300 * i
+        a = s.add_spline([pt(x, 0, z0), pt(x, -2300, z0 + 450), pt(x, -5500, z0 + 200)], "fitspline")
+        b = s.add_spline([pt(x, -5500, z0 + 200), pt(x, -8400, z0 - 150), pt(x, -11500, z0 + 50)],
+                         "fitspline")
+        assert solver.set_junction(s, a, b, 1).ok
+        rails.append((a, b))
+    for y in (0, -5500, -11500):
+        ks = [k for k in P if k[1] == y]
+        ks.sort()
+        mid = s.add_point((ks[0][0] + ks[-1][0]) / 2 - 600, y, s.points[P[ks[1]]][2] + 400)
+        s.add_spline([P[ks[0]], mid, P[ks[1]], P[ks[2]]], "fitspline")
+    s.finished = True
+    net, issues = network.check([("T", s, I4)])
+    assert net is not None, [i.message for i in issues]
+    c = next(ch for ch in net.v + net.u if len(ch.parts) == 2)
+    tj, cont = c.breaks[0]
+    assert cont == 1
+    d0, d1 = c.ders(tj - 1e-7)[1], c.ders(tj + 1e-7)[1]
+    assert abs(np.linalg.norm(d0) - np.linalg.norm(d1)) < 1e-6 * np.linalg.norm(d0)   # C1
+    t = time.time()
+    res = surface.gordon(net)
+    assert res.ok, res.message
+    assert res.report["deviation"] < surface.LIMIT
+    assert time.time() - t < 20, time.time() - t

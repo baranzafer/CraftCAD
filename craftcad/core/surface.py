@@ -72,7 +72,9 @@ class TensorSurface:
     def grid(self, us, vs, du=0, dv=0):
         Nu = basis(self.U, self.p, us, du)[du]
         Nv = basis(self.V, self.q, vs, dv)[dv]
-        return np.einsum("ia,abk,jb->ijk", Nu, self.P, Nv)
+        # iki ardışık çarpım: tek einsum ara toplamları birleştirmez, büyük ağda çok yavaş
+        tmp = np.tensordot(Nu, self.P, axes=(1, 0))          # (i, b, k)
+        return np.einsum("ibk,jb->ijk", tmp, Nv, optimize=True)
 
     def point(self, u, v):
         return self.grid([u], [v])[0, 0]
@@ -178,6 +180,32 @@ def _arc_positions(chain, ts):
 
 
 # ---------------------------------------------------------------------------- eğri ailesi
+def _joint_knots(chains, maps):
+    """Eğrilerin parametrik kırılmalarının (zincir birleşimleri, spline iç düğümleri) ortak
+    parametredeki yerleri: [(s, katlılık)]. C^k kırılma kübik vektörde 3 − k kat düğüm ister
+    (C1: iki kat, C2: bir kat)."""
+    out = {}
+    for c, g in zip(chains, maps):
+        for t, cont in getattr(c, "breaks", ()):
+            lo, hi = 0.0, 1.0                           # g artan: g(s) = t, ikiye bölerek
+            for _ in range(60):
+                mid = (lo + hi) / 2
+                lo, hi = (mid, hi) if float(g(mid)) < t else (lo, mid)
+            s = round((lo + hi) / 2, 12)
+            if 1e-9 < s < 1 - 1e-9:
+                out[s] = max(out.get(s, 0), max(1, 3 - cont))
+    return sorted(out.items())
+
+
+def _with_joints(K, joints):
+    """Düğüm vektörüne birleşim düğümlerini gereken katlılıkta ekler."""
+    K = list(K)
+    for s, mult in joints:
+        have = sum(1 for k in K if abs(k - s) < 1e-12)
+        K += [s] * max(0, mult - have)
+    return sorted(K)
+
+
 def _fit_family(chains, node_ts, common, X, S):
     """Bir ailenin eğrilerini ortak düğüm vektörüne oturtur.
 
@@ -185,9 +213,22 @@ def _fit_family(chains, node_ts, common, X, S):
     X[i]: kesişim noktaları; S: deri düğümleri (ortak vektörün içermesi gereken kırılmalar).
     Dönüş: (kontrol ağları, düğüm vektörü, yeniden parametrelemeler, en büyük sapma)."""
     maps = [Reparam(common, ts) for ts in node_ts]
+    joints = dict(_joint_knots(chains, maps))
+    # yeniden parametreleme kesişimlerde kırılır (C2 kübik; olmazsa C1 Hermite)
+    for s in common[1:-1]:
+        need = 1 if all(g.c2 for g in maps) else 2
+        s = round(float(s), 12)
+        joints[s] = max(joints.get(s, 0), need)
+    merged = []                                         # 1e-9'dan yakın düğümler aynı düğümdür
+    for s, mult in sorted(joints.items()):
+        if merged and s - merged[-1][0] < 1e-9:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], mult))
+        else:
+            merged.append((s, mult))
+    joints = merged
     best = None
     for k in REFINE:
-        K = refined(S, k)
+        K = _with_joints(refined(sorted(set(S) | {s for s, _ in joints}), k), joints)
         ncp = len(K) - 4
         if ncp > MAX_CP:
             break
