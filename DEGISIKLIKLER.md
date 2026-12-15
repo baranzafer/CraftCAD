@@ -1,5 +1,20 @@
 # Değişiklikler
 
+## 0.2.6 — Düğüm taşıma gizmosu; MitCad arayüzü kaldırıldı
+
+- **0.2.5'teki CraftCAD çalışma alanı ve MitCad düzenindeki arayüz tamamen kaldırıldı** (kullanıcı
+  vazgeçti). Arayüz yeniden 0.2.4'teki gibi sade Blender: Layout'ta, taslak araçları görünümün
+  araç satırında; sol alttaki araç / tık bilgisi duruyor.
+- **Taşıma gizmosu:** Seç aracında bir düğüme (kontrol noktası, uç nokta, merkez) tıklayınca düğüm
+  seçilir ve Blender'ın taşıma gizmosu çıkar: X (kırmızı) ve Y (yeşil) okları, iki okun arasında
+  **XY düzlem kutusu** (mavi). 3B taslakta ayrıca Z oku ve YZ / XZ kutuları. Eksenler taslağın
+  kendi çerçevesidir.
+  - Oka basıp sürüklemek düğümü yalnızca o eksen boyunca, kutuya basıp sürüklemek o düzlemde
+    taşır; kısıtlar her adımda tam olarak çözülür (izin vermeyen yönde düğüm durur ve sebebi
+    yazılır). Esc / sağ tık taşımayı geri alır. Üzerine gelinen ok / kutu parlar.
+  - Düğümün kendisini sürüklemek eskisi gibi serbest sürüklemedir.
+  - Gerçek fare olaylarıyla denendi: kutu düğümü XY'de iki yönde, X oku yalnız X'te taşıdı.
+
 ## 0.2.5 — CraftCAD çalışma alanı: MitCad düzeninde arayüz
 
 - **Ayrı çalışma alanı "CraftCAD":** eklenti açılınca kurulur ve ona geçilir. Ekranda yalnızca 3B

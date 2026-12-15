@@ -71,9 +71,6 @@ class CRAFTCAD_OT_surface_pick(bpy.types.Operator):
     def modal(self, context, event):
         if context.area:
             context.area.tag_redraw()
-        from . import shell
-        if shell.consume(context, event):               # çizilmiş arayüzün olayı: seçime gitmez
-            return {"PASS_THROUGH"} if event.type == "MOUSEMOVE" else {"RUNNING_MODAL"}
         if event.type in ("LEFTMOUSE", "RIGHTMOUSE", "MOUSEMOVE") and \
                 draw.over_ui(self.area, event):
             return {"PASS_THROUGH"}                 # şerit ve panel tıkları onlara gider
