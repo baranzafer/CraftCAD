@@ -1,5 +1,30 @@
 # Değişiklikler
 
+## 0.3.8 — CraftCAD şeridi (kullanıcının Figma tasarımı)
+
+- 3B görünümün üstünde koyu **CraftCAD şeridi**: sekmeler (Çizim, Yüzey, Katı, Ayarlar), büyük
+  ikon + ad düğmeleri, iki sıralı küçük düğmeler, hap kısıt düğmeleri, sağda Bitir / Kapat.
+  - Eklenti açılınca görünür; sağ üstteki **Cr** düğmesi açar / kapatır.
+  - Durumlar Figma'daki gibi: seçili araç mavi, üstüne gelince açık, kullanılamaz silik.
+  - Köşesinde üçgen olan düğmenin seçenekleri var (Yay, Daire, Dikdörtgen, Spline, Desen,
+    Düzlem, Taslak). Üçgene basınca liste açılır; seçilen seçenek düğmenin varsayılanı olur.
+  - Üstünde yarım saniye durunca ipucu: ad, kısayol, açıklama; kullanılamıyorsa sebebi.
+  - Bütün ikonlar yeni çizildi (çizgi ikonlar, ölçekten bağımsız).
+  - Görünüm dar olursa şerit küçülür.
+- **Çizim:** Taslak (yeni XY / XZ / YZ / 3B ya da seçili taslağı düzenle), Seç, Çizgi, Yay,
+  Daire, Spline (geçen / CV), Ölçü, kısıtlar, Taşı / Döndür / Ölçekle, Sil, Yardımcı, Düzlem
+  (3B), Yakala, İzdüşür, Tarak, Hizala, Hatalar, Bitir, Kapat. Taslak düzenlenmiyorken bir çizim
+  aracına basmak seçili taslağı açar; taslak yoksa Taslak menüsünü açar.
+- **Yüzey:** Kenar seç, Ağdan, Örnek ağ, Yeniden kur, Uyum (paneli açar), analiz modları
+  (Yok / Zebra / Gauss / Ortalama / Sapma), Referans yap / kaldır.
+- **Ayarlar:** Gizmo, Panel (N), Kısayollar.
+- Henüz olmayanlar silik düğme olarak yerinde: 3 noktalı / teğet yay, 2–3 noktalı daire,
+  dikdörtgen, çokgen, kanal, nokta, metin, kopyala, ayna, buda, böl, yuvarla, ötele, desen,
+  çakışık, eş merkezli, simetri, raylı loft, dolgu, yüzey böl / kırp, bütün Katı sekmesi,
+  birimler, tema.
+- Şerit açıkken araç satırındaki eski taslak araçları gösterilmez (şerit kapalıyken yine
+  çıkar). Sol alttaki araç bilgisi aynen duruyor.
+
 ## 0.3.7 — Referans mesh: retopoloji için yakalama, izdüşüm ve sapma
 
 Kötü topolojili bir mesh'in üstüne temiz, kesin eğriler çizmek için. Mesh yalnızca kalıptır:

@@ -114,6 +114,8 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
         self.redo = []
         self.rev = self.obj.get(store.REV, 0)
         self.tool = "SELECT"                            # çizim ancak araç seçilince başlar
+        from . import bar
+        bar.STATE["tab"] = "DRAW"
         self.window = context.window
         self.exit_req = None                            # şeritten Bitir / Kapat isteği
         self._timer = None

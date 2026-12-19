@@ -254,6 +254,9 @@ def over_ui(area, event):
     geçmemeli, düğmeye gitmeli."""
     if area is None:
         return False
+    from . import bar
+    if bar.contains(area, event.mouse_x, event.mouse_y):
+        return True
     for r in area.regions:
         if r.type in UI_REGIONS and r.width > 1 and r.height > 1 and \
                 r.x <= event.mouse_x < r.x + r.width and r.y <= event.mouse_y < r.y + r.height:

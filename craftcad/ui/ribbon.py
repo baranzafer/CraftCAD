@@ -194,7 +194,8 @@ def _noop(self, context):
 
 
 def _switch(self, context):
-    if draw.EDIT is not None and context.area is not None and context.area == draw.EDIT.area:
+    from . import bar
+    if draw.EDIT is not None and context.area is not None and context.area == draw.EDIT.area             and not bar.OPEN[0]:                # CraftCAD şeridi açıksa araçlar orada
         draw_sketch_tools(self, context)
     else:
         _ORIG[0](self, context)
