@@ -1,0 +1,4 @@
+IBM Plex Sans (IBMPlexSans-Medium.ttf, IBMPlexSans-Bold.ttf)
+Copyright © 2017 IBM Corp. with Reserved Font Name "Plex".
+SIL Open Font License, Version 1.1 — https://openfontlicense.org
+Yalnızca CraftCAD şeridinin yazılarını çizmek için kullanılır (Blender'ın yazı tipi değişmez).

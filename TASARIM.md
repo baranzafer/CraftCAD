@@ -122,6 +122,7 @@ uzaklığı "Sapma" analiziyle renkle ve sayıyla gösterilir; bilgi verir, kap�
 | **0.2.1–0.2.6** | Taslak araçları araç satırında; düğüm taşıma gizmosu (eksen okları, düzlem kutusu); görünür araç durumu ve sonraki tık ipucu | Hangi aracın seçili olduğu ve sonraki tıkın ne yapacağı her an görünür; şerit tıkı çizime geçmez |
 | **0.3.0** | Yamalar arası G1 / G2'yi kurma (komşu yamaya teğet / eğrilik koşullu Gordon) | Ortak kenar G2, zebra kırılmadan |
 | **0.3.7** | Referans mesh (retopoloji): yüzeye yakalama, izdüşüm + kesin spline oturtma, yüzeyin referanstan sapması | Mesh geometriye girmez; sapma mm olarak raporlanır |
+| **0.3.8–0.3.9** | CraftCAD şeridi: kullanıcının Figma tasarımı, SVG'den birebir (kendi rasterleyici + IBM Plex dış hatları) | Draw sekmesi Figma çıktısıyla piksel karşılaştırmasında aynı |
 | 0.4.0 | Dikme ile katı (kapalı kabuk); raylı loft | Hacim SolidCraft ile tolerans içinde |
 
 ## 6. Doğruluk hakemi: SolidCraft

@@ -1,25 +1,23 @@
-"""CraftCAD şeridi: kullanıcının Figma tasarımındaki koyu şerit, 3B görünümün üstünde.
+"""CraftCAD şeridi: kullanıcının Figma tasarımı, birebir (ui/figma/*.svg'den), 3B görünümün üstünde.
 
-Sağ üstteki "Cr" düğmesi şeridi açar / kapatır. Şerit sekmelidir (Çizim, Yüzey, Katı,
-Ayarlar); büyük (ikon + ad, açılır menülü), küçük (iki sıra) ve hap (kısıt) düğmeleri vardır.
-Durumlar Figma'daki gibi: seçili (mavi), normal, üstünde (açık) ve kullanılamaz (silik). Henüz
-olmayan özellikler kullanılamaz düğme olarak durur; ipucu ne zaman geleceğini söyler.
+Sağ üstteki logo düğmesi şeridi açar / kapatır. Sekmeler: Draw, Surface, Solid, Setting. Draw
+sekmesi Figma'daki konumlarla aynen çizilir; tasarımda olmayan düğmeler aynı bileşenlerle eklenir
+(büyük 38×65, küçük 44×30, hap 69×18). Durumlar Figma'daki gibi: seçili, normal, üstünde,
+kullanılamaz. Henüz olmayan özellikler kullanılamaz düğme olarak durur; ipucu sebebini söyler.
 
-Çizim `POST_PIXEL` ile yapılır; tık ve imleç bir gizmo ile alınır (gizmonun `test_select`'i
-imleç her kımıldadığında çağrılır, tık da ona gelir). Taslak düzenlenirken tık önce düzenleme
-operatörüne gider; o, şeridin üstündeki tıkı geçirir (`draw.over_ui`).
+Görünüş `barart`'tadır (rasterlenmiş SVG dokuları). Çizim `POST_PIXEL` ile yapılır; tık ve imleç
+bir gizmo ile alınır (gizmonun `test_select`'i imleç her kımıldadığında çağrılır, tık da ona
+gelir). Taslak düzenlenirken tık önce düzenleme operatörüne gider; o, şeridin üstündeki tıkı
+geçirir (`draw.over_ui`).
 """
 
-import math
 import time
 
-import blf
 import bpy
 import gpu
-from gpu_extras.batch import batch_for_shader
 
+from . import barart as art
 from . import draw, store
-from .baricons import ICONS
 
 OPEN = [True]
 STATE = {"tab": "DRAW", "hover": None, "hover_t": 0.0, "flyout": None, "variant": {}}
@@ -27,45 +25,20 @@ LAYOUTS = {}        # bölge işaretçisi -> Layout (son çizilen)
 SOON = "Henüz yok: sıradaki sürümlerde gelecek"
 SOLID_SOON = "Henüz yok: katı modelleme 0.4.0 ve sonrasında"
 EDIT_ONLY = "Bir taslağı düzenlerken kullanılır"
-
-# Figma ölçüleri (ölçek 1, piksel; y yukarıdan aşağı)
-H = 147
-TAB_Y, TAB_H = 6, 26
-SEP_Y = 38
-BODY_Y = 46
-BIG_W, BIG_H, BIG_GAP = 38, 64, 6
-SMALL_W, SMALL_H, SMALL_GX, SMALL_GY = 46, 31, 4, 3
-PILL_W, PILL_H, PILL_GX, PILL_GY = 72, 17, 4, 4
-GROUP_GAP = 18
-CAPTION_Y = 126
-PAD = 12
-TOGGLE = 30
-
-BG = (0.157, 0.173, 0.196, 1.0)
-BORDER = (0.30, 0.32, 0.36, 1.0)
-LINE = (0.29, 0.31, 0.35, 1.0)
-BTN = (0.208, 0.228, 0.262, 1.0)
-BTN_HOVER = (0.27, 0.297, 0.345, 1.0)
-BTN_ACTIVE = (0.176, 0.286, 0.43, 1.0)
-EDGE_ACTIVE = (0.37, 0.58, 0.86, 1.0)
-PILL = (0.176, 0.212, 0.27, 1.0)
-EDGE_PILL = (0.30, 0.41, 0.56, 1.0)
-TAB_ACTIVE = (0.19, 0.305, 0.455, 1.0)
-TEXT = (0.92, 0.93, 0.95, 1.0)
-TEXT_DIM = (0.40, 0.43, 0.48, 1.0)
-CAPTION = (0.72, 0.75, 0.80, 1.0)
-BTN_DIM = (0.19, 0.205, 0.235, 1.0)
-TIP_BG = (0.11, 0.12, 0.14, 0.97)
-NOTE = (1.0, 0.78, 0.35, 1.0)
+FITS = (1.0, 0.9, 0.8, 0.7, 0.6)            # şerit sığmazsa küçültme adımları
+WARN = art.svgr.color("#F2C46D")
 
 
 # ---------------------------------------------------------------------------- düğmeler
 class Item:
+    """Bir düğme. label: düğmedeki kısa ad (Figma'daki gibi İngilizce); title: ipucundaki ad."""
+
     def __init__(self, id, label, icon, action=None, tip="", key="", variants=None,
-                 enabled=None, active=None, flyout_only=False):
+                 enabled=None, active=None, flyout_only=False, title=None, special=None):
         self.id, self.label, self.icon, self.action = id, label, icon, action
         self.tip, self.key, self.variants = tip, key, variants or []
         self._enabled, self._active, self.flyout_only = enabled, active, flyout_only
+        self.title, self.special = title or label, special
 
     def enabled(self):
         """(kullanılabilir mi, değilse sebep)."""
@@ -81,31 +54,43 @@ class Item:
             return any(v.active() for v in self.variants)
         return bool(self._active and self._active())
 
-    def current(self):
-        if not self.variants:
-            return None
+    def variant_index(self):
         i = STATE["variant"].get(self.id)
         if i is None:
             i = next((k for k, v in enumerate(self.variants) if v.action), 0)
-        return self.variants[min(i, len(self.variants) - 1)]
+        return min(i, len(self.variants) - 1)
 
-    def shown_icon(self):
-        v = self.current()
-        return v.icon if v is not None and not self.flyout_only else self.icon
+    def current(self):
+        return self.variants[self.variant_index()] if self.variants else None
 
 
 def E():
     return draw.EDIT
 
 
-def _tool(name, label, icon, tip_override=None):
+def _tool(name, label, icon, title=None):
     from .edit import TOOLS
     from .ribbon import BUTTONS
-    tip = tip_override or BUTTONS.get(name, ("", "", ""))[2]
+    tip = BUTTONS.get(name, ("", "", ""))[2]
     return Item(name, label, icon, ("tool", name), tip, TOOLS[name][1],
-                enabled=lambda: _tool_ok(name), active=lambda: E() is not None and E().tool == name)
+                enabled=lambda: _tool_ok(name), active=lambda: E() is not None and E().tool == name,
+                title=title or TOOLS[name][0])
 
 
+def _hv(id, label, icon, title):
+    """Dikey / Yatay: 2B taslakta Yatay/Dikey kısıtı, 3B taslakta eksene paralel kısıtı."""
+    from .edit import TOOLS
+
+    def name():
+        return "AXIS" if E() is not None and E().dim3 else "HV"
+    return Item(id, label, icon, ("tool_fn", name),
+                "2B taslakta çizgiyi yatay / dikey yapar; 3B taslakta en yakın eksene paralel",
+                f"{TOOLS['HV'][1]} (3B: {TOOLS['AXIS'][1]})",
+                enabled=lambda: _tool_ok(name()), active=lambda: E() is not None and E().tool == name(),
+                title=title)
+
+
+# yeni taslak açabilen araçlar (düzenleme yokken tıklanınca taslak açılır)
 CREATE = {"SELECT", "LINE", "CIRCLE", "ARC", "SPLINE", "FITSPLINE"}
 
 
@@ -115,7 +100,7 @@ def _tool_ok(name):
     if e is None:
         return (True, "") if name in CREATE else (False, EDIT_ONLY)
     if name in ONLY_2D and e.dim3:
-        return False, "Yalnızca 2B taslakta"
+        return False, "Şimdilik yalnızca 2B taslakta (2B / 3B birleşmesi bekleniyor)"
     if name in ONLY_3D and not e.dim3:
         return False, "Yalnızca 3B taslakta"
     return True, ""
@@ -132,16 +117,16 @@ def _edit3d_ok():
     return (True, "") if e.dim3 else (False, "Yalnızca 3B taslakta")
 
 
-def _soon(id, label, icon, tip="", why=SOON):
-    return Item(id, label, icon, None, tip, enabled=lambda: (False, why))
+def _soon(id, label, icon, title, tip="", why=SOON):
+    return Item(id, label, icon, None, tip, enabled=lambda: (False, why), title=title)
 
 
-def _cmd(id, label, icon, cmd, tip, key="", active=None, enabled=_edit_ok):
-    return Item(id, label, icon, ("cmd", cmd), tip, key, enabled=enabled, active=active)
+def _cmd(id, label, icon, cmd, title, tip, key="", active=None, enabled=_edit_ok):
+    return Item(id, label, icon, ("cmd", cmd), tip, key, enabled=enabled, active=active, title=title)
 
 
-def _xform(id, label, icon, mode, key, tip):
-    return Item(id, label, icon, ("xform", mode), tip, key, enabled=_edit_ok)
+def _xform(id, label, icon, mode, key, title, tip):
+    return Item(id, label, icon, ("xform", mode), tip, key, enabled=_edit_ok, title=title)
 
 
 def _surface_active():
@@ -154,160 +139,160 @@ def _no_edit():
     return (True, "") if E() is None else (False, "Taslak düzenlenirken kullanılamaz")
 
 
-def _an(mode, label, icon, tip):
-    return Item("an_" + mode, label, icon, ("analysis", mode), tip,
+def _an(mode, label, icon, title, tip):
+    return Item("an_" + mode, label, icon, ("analysis", mode), tip, title=title,
                 active=lambda: getattr(bpy.context.scene, "craftcad_analysis", "NONE") == mode)
 
 
-def tabs():
-    """Sekmeler: [(kimlik, ad, [(grup adı, [(tür, [düğme])])])]."""
-    draw_tab = [
-        ("Taslak", [("big", [
-            Item("new_sketch", "Taslak", "new_sketch", None,
-                 "Yeni taslak açar (düzlem seçin) ya da seçili taslağı düzenler",
-                 variants=[
-                     Item("sk_edit", "Seçili taslağı düzenle", "edit", ("edit",),
-                          "Etkin taslak objesini düzenlemeye açar", enabled=_sketch_ok),
-                     Item("sk_xy", "Yeni: XY (üst)", "new_sketch", ("new", "XY"), enabled=_no_edit),
-                     Item("sk_xz", "Yeni: XZ (ön)", "new_sketch", ("new", "XZ"), enabled=_no_edit),
-                     Item("sk_yz", "Yeni: YZ (sağ)", "new_sketch", ("new", "YZ"), enabled=_no_edit),
-                     Item("sk_3d", "Yeni: 3B taslak", "plane", ("new", "3D"), enabled=_no_edit)],
-                 flyout_only=True),
-            _tool("SELECT", "Seç", "select")])]),
-        ("Çizim", [("big", [
-            _tool("LINE", "Çizgi", "line"),
-            Item("arc", "Yay", "arc", variants=[
-                _tool("ARC", "Merkezli yay", "arc"),
-                _soon("arc3", "3 noktalı yay", "arc3"),
-                _soon("arctan", "Teğet yay", "arctan")]),
-            Item("circle", "Daire", "circle", variants=[
-                _tool("CIRCLE", "Merkez ve çap", "circle"),
-                _soon("circle2", "2 noktalı daire", "circle2"),
-                _soon("circle3", "3 noktalı daire", "circle3")]),
-            Item("rect", "Dikdörtgen", "rect", variants=[
-                _soon("rect2", "İki köşe", "rect"),
-                _soon("rectc", "Merkezli", "rect"),
-                _soon("polygon", "Çokgen", "polygon"),
-                _soon("slot", "Kanal", "slot")]),
-            Item("spline", "Spline", "spline", variants=[
-                _tool("FITSPLINE", "Noktalardan geçen", "fitspline"),
-                _tool("SPLINE", "Kontrol noktalı (CV)", "spline")]),
-            _soon("point", "Nokta", "point"),
-            _soon("text", "Metin", "text")])]),
-        ("Değiştir", [("small", [
-            _xform("move", "Taşı", "move", "MOVE", "G", "Seçili düğümleri taşır (Blender gibi X/Y/Z, sayı)"),
-            _xform("rotate", "Döndür", "rotate", "ROTATE", "R", "Seçili düğümleri döndürür"),
-            _xform("scale", "Ölçekle", "scale", "SCALE", "S", "Seçili düğümleri ölçekler"),
-            _soon("copy", "Kopyala", "copy"),
-            _soon("mirror", "Ayna", "mirror"),
-            _cmd("delete", "Sil", "delete", "DELETE", "Seçili öğeyi ya da düğümü siler", "Del / X"),
-            _soon("trim", "Buda", "trim"),
-            _soon("divide", "Böl", "divide"),
-            _soon("fillet", "Yuvarla", "fillet"),
-            _soon("offset", "Ötele", "offset"),
-            Item("pattern", "Desen", "pat_rect", variants=[
-                _soon("pat_rect", "Dikdörtgen desen", "pat_rect"),
-                _soon("pat_circ", "Dairesel desen", "pat_circ")]),
-            _tool("CONS", "Yardımcı", "construction")])]),
-        ("Kısıt", [("big", [_tool("DIM", "Ölçü", "dim")]), ("pill", [
-            _tool("PARALLEL", "Paralel", "parallel"),
-            _tool("PERP", "Dik", "perp"),
-            _tool("HV", "Yatay/Dikey", "hv"),
-            _tool("AXIS", "Eksene ∥", "axis"),
-            _tool("ONPLANE", "Düzlemde", "onplane"),
-            _tool("TANGENT", "Teğet G1", "tangent"),
-            _tool("SMOOTH", "Pürüzsüz G2", "smooth"),
-            _tool("JUNCTION", "Birleşim", "junction"),
-            _tool("EQUAL", "Eşit", "equal"),
-            _tool("FIX", "Sabitle", "fix"),
-            _tool("POINT_ON", "Üzerinde", "point_on"),
-            _tool("MIDPOINT", "Orta nokta", "midpoint"),
-            _soon("coincident", "Çakışık", "coincident",
-                  "Düğüm düğüme yakalanınca zaten birleşir; ayrı kısıt sonra"),
-            _soon("concentric", "Eş merkezli", "concentric"),
-            _soon("symmetric", "Simetri", "symmetric")])]),
-        ("Görünüm", [("small", [
-            Item("plane", "Düzlem", "plane", variants=[
-                Item("plane_xy", "XY (Z'ye dik)", "plane", ("plane", 2), "Çalışma düzlemi XY, sonra derinlik", "Z",
-                     enabled=_edit3d_ok, active=lambda: E() is not None and E().dim3 and E().wp_axis == 2),
-                Item("plane_xz", "XZ (Y'ye dik)", "plane", ("plane", 1), "Çalışma düzlemi XZ, sonra derinlik", "Y",
-                     enabled=_edit3d_ok, active=lambda: E() is not None and E().dim3 and E().wp_axis == 1),
-                Item("plane_yz", "YZ (X'e dik)", "plane", ("plane", 0), "Çalışma düzlemi YZ, sonra derinlik", "X",
-                     enabled=_edit3d_ok, active=lambda: E() is not None and E().dim3 and E().wp_axis == 0)]),
-            _cmd("snap", "Yakala", "snap", "SNAP", "Referans mesh yüzeyine yakalama", "Shift+Tab",
-                 active=lambda: E() is not None and getattr(E(), "ref_snap", False), enabled=_edit3d_ok),
-            _cmd("project", "İzdüşür", "project", "PROJECT",
-                 "Seçili eğri ve düğümleri referans mesh'e izdüşürür (kesin spline olur)",
-                 enabled=_edit3d_ok),
-            _cmd("comb", "Tarak", "comb", "COMB", "Eğrilik tarağını açar / kapatır", "C",
-                 active=lambda: E() is not None and E().comb),
-            _cmd("align", "Hizala", "align", "ALIGN", "Görünümü taslak / çalışma düzlemine çevirir", "B"),
-            Item("issues", "Hatalar", "issues", ("issues",), "Kural hatalarını kırmızıyla gösterir / gizler",
-                 enabled=_edit_ok, active=lambda: E() is not None and E().show_issues)])]),
-        (None, [("big", [
-            Item("finish", "Bitir", "finish", ("exit", True),
-                 "Kuralları denetler; hata yoksa taslağı bitirir", "Enter", enabled=_edit_ok),
-            Item("dismiss", "Kapat", "dismiss", ("exit", False),
-                 "Düzenlemeden çıkar; taslak bitmemiş sayılır", "Esc", enabled=_edit_ok)])]),
-    ]
-    surface_tab = [
-        ("Oluştur", [("big", [
-            Item("surf_pick", "Kenar seç", "surf_pick", ("op", "craftcad.surface_pick"),
-                 "Kenar eğrilerine tıklayarak yüzey kurar (Coons / Gordon)", enabled=_no_edit),
-            Item("surf_net", "Ağdan", "network", ("op", "craftcad.surface_network"),
-                 "Seçili taslaklardaki eğri ağından yüzey kurar", enabled=_no_edit),
-            Item("example", "Örnek ağ", "example", ("op", "craftcad.example_network"),
-                 "3 × 3 eğrili örnek ağ oluşturur", enabled=_no_edit),
-            _soon("rail_loft", "Raylı loft", "rail_loft"),
-            _soon("fill", "Dolgu", "fill")])]),
-        ("Düzenle", [("big", [
-            Item("rebuild", "Yeniden", "rebuild", ("op", "craftcad.surface_rebuild"),
-                 "Seçili yüzeyi kaynak taslaklarından yeniden kurar", enabled=_surface_active),
-            Item("match", "Uyum", "match", ("sidebar",),
+def _plane(axis, label, icon, key):
+    names = {2: "XY (Z'ye dik)", 1: "XZ (Y'ye dik)", 0: "YZ (X'e dik)"}
+
+    def ok():
+        e = E()
+        if e is None:
+            return True, ""
+        return (True, "") if e.dim3 else (False, "Yalnızca 3B taslakta")
+    return Item(f"plane_{axis}", label, icon, ("plane", axis),
+                "Çalışma düzlemini seçer, sonra derinlik (fare / sayı). Taslak yoksa yeni 3B taslak açar",
+                key, enabled=ok, title="Çalışma düzlemi " + names[axis],
+                active=lambda: E() is not None and E().dim3 and E().wp_axis == axis)
+
+
+def draw_items():
+    """Figma'daki Draw sekmesi: tasarım kimliği -> (düğme, Figma ikonu kalsın mı, yazısı kalsın mı)."""
+    return {
+        "Select": (_tool("SELECT", "Select", "select", "Seç"), True, True),
+        "Line": (_tool("LINE", "Line", "line", "Çizgi"), True, True),
+        "Arc": (Item("arc", "Arc", "arc", title="Yay", variants=[
+            _tool("ARC", "Center arc", "arc", "Merkezli yay"),
+            _soon("arc3", "3 point arc", "arc3", "3 noktalı yay"),
+            _soon("arctan", "Tangent arc", "arctan", "Teğet yay")]), True, True),
+        "Circle": (Item("circle", "Circle", "circle", title="Daire", variants=[
+            _tool("CIRCLE", "Circle 2 pt", "circle-2pt", "Merkez ve çap noktası"),
+            _soon("circle3", "Circle 3 pt", "circle-3pt", "3 noktalı daire")]), True, True),
+        "Recta.": (_soon("rect", "Recta.", "rectangle", "Dikdörtgen"), True, True),
+        "Polyg.": (_soon("polygon", "Polyg.", "polygon", "Çokgen"), True, True),
+        "Slot": (_soon("slot", "Slot", "slot", "Kanal"), True, True),
+        "Spline": (Item("spline", "Spline", "spline", title="Spline", variants=[
+            _tool("FITSPLINE", "Spline", "spline", "Noktalardan geçen spline"),
+            _tool("SPLINE", "CV Spline", "cvspline", "Kontrol noktalı spline (CV)")]), True, True),
+        "Point": (_soon("point", "Point", "point", "Nokta"), True, True),
+        "Text": (_soon("text", "Text", "text", "Metin"), True, True),
+        "Mirror": (_soon("mirror", "Mirror", "mirror", "Ayna"), True, True),
+        "Delete": (_cmd("delete", "Delete", "delete", "DELETE", "Sil", "Seçili öğeyi ya da düğümü siler",
+                        "Del / X"), True, True),
+        "Divide": (_soon("divide", "Divide", "divide", "Böl"), True, True),
+        "Trim": (_soon("trim", "Trim", "trim", "Buda"), True, True),
+        "Fillet": (_soon("fillet", "Fillet", "fillet", "Köşe yuvarla"), True, True),
+        "Offset": (_soon("offset", "Offset", "offset", "Ötele"), True, True),
+        "Pat. Circ.": (_soon("pat_circ", "Pat. Circ.", "pattern-circle", "Dairesel desen"), True, True),
+        "Pat. Rec.": (_soon("pat_rect", "Pat. Rec.", "pattern-rectangle", "Dikdörtgen desen"), True, True),
+        "Plane": (Item("plane", "Plane", "plane", title="Çalışma düzlemi", flyout_only=True,
+                       tip="3B: çalışma düzlemini ve derinliğini seçer (X / Y / Z tuşları da)",
+                       variants=[_plane(2, "XY plane", "plane_xy", "Z"),
+                                 _plane(1, "XZ plane", "plane_xz", "Y"),
+                                 _plane(0, "YZ plane", "plane_yz", "X")]), True, True),
+        "Rotate": (_xform("rotate", "Rotate", "rotate", "ROTATE", "R", "Döndür",
+                          "Seçili düğümleri döndürür"), True, True),
+        "Divide_2": (_cmd("project", "Project", "project", "PROJECT", "İzdüşür",
+                          "Seçili eğri ve düğümleri referans mesh'e izdüşürür (kesin spline olur)",
+                          enabled=_edit3d_ok), True, False),
+        "Copy": (_soon("copy", "Copy", "copy", "Kopyala"), True, True),
+        "Constr.": (_tool("CONS", "Constr.", "constraction", "Yardımcı geometri"), True, True),
+        "Move": (_xform("move", "Move", "move", "MOVE", "G", "Taşı",
+                        "Seçili düğümleri taşır (Blender gibi X / Y / Z, sayı)"), True, True),
+        "Visible.": (_soon("visible", "Visible.", "invisible", "Yardımcıları gizle / göster"), True, True),
+        "Snap": (_cmd("snap", "Snap", "snap", "SNAP", "Referansa yakala",
+                      "Çizerken imleç referans mesh'in yüzeyine yakalanır", "Shift+Tab",
+                      active=lambda: E() is not None and getattr(E(), "ref_snap", False),
+                      enabled=_edit3d_ok), True, True),
+        "Tangent": (_tool("TANGENT", "Tangent", "tangent", "Teğet (G1)"), True, True),
+        "Paralel": (_tool("PARALLEL", "Paralel", "paralel", "Paralel"), True, True),
+        "Equal": (_tool("EQUAL", "Equal", "equal", "Eşit"), True, True),
+        "Vertical": (_hv("vertical", "Vertical", "vertical", "Dikey"), True, True),
+        "Horizont.": (_hv("horizontal", "Horizont.", "horizontal", "Yatay"), True, True),
+        "Coinciden.": (_soon("coincident", "Coinciden.", "coinciden", "Çakışık",
+                             "Düğüm düğüme yakalanınca zaten birleşir; ayrı kısıt sonra"), True, True),
+        "Concentr.": (_soon("concentric", "Concentr.", "concentr", "Eş merkezli"), True, True),
+        "Equal_2": (_tool("SMOOTH", "Smooth", "smooth", "Pürüzsüz (G2)"), False, False),
+        "Perpendi.": (_tool("PERP", "Perpendi.", "perpendi", "Dik"), True, True),
+        "Radius": (_tool("DIM", "Dimens.", "radius", "Ölçü"), True, False),
+        "Collinear": (_soon("collinear", "Collinear", "collinear", "Doğrudaş"), True, True),
+        "Midpoint": (_tool("MIDPOINT", "Midpoint", "midpoint", "Orta nokta"), True, True),
+        "Fix/Lock": (_tool("FIX", "Fix/Lock", "fix-lock", "Sabitle"), True, True),
+        "Point on.": (_tool("POINT_ON", "Point on.", "point-on", "Üzerinde"), True, True),
+        "Midpoint_2": (_tool("JUNCTION", "Junction", "junction", "Birleşim sürekliliği"), False, False),
+        "Finish": (Item("finish", "Finish", "finish", ("exit", True),
+                        "Kuralları denetler; hata yoksa taslağı bitirir", "Enter", enabled=_edit_ok,
+                        title="Bitir", special="finish"), True, True),
+        "Dismis": (Item("dismiss", "Dismis", "dismis", ("exit", False),
+                        "Düzenlemeden çıkar; taslak bitmemiş sayılır", "Esc", enabled=_edit_ok,
+                        title="Kapat", special="dismiss"), True, True),
+    }
+
+
+# Draw sekmesine eklenen hap sütunu (tasarımda yer yoktu): Figma'daki hap aralığıyla
+DRAW_EXTRA = [lambda: _tool("ONPLANE", "On plane", "onplane", "Düzlem üstünde")]
+EXTRA_DX = 73
+
+
+def other_tabs():
+    """Tasarımda içi çizilmemiş sekmeler: {sekme: [(başlık, tür, [düğme])]}."""
+    surface = [
+        ("Oluştur", "big", [
+            Item("surf_pick", "Edges", "surf_edges", ("op", "craftcad.surface_pick"),
+                 "Kenar eğrilerine tıklayarak yüzey kurar (Coons / Gordon)", enabled=_no_edit,
+                 title="Kenarlardan yüzey"),
+            Item("surf_net", "Netw.", "network", ("op", "craftcad.surface_network"),
+                 "Seçili taslaklardaki eğri ağından yüzey kurar", enabled=_no_edit, title="Ağdan yüzey"),
+            Item("example", "Demo", "example", ("op", "craftcad.example_network"),
+                 "3 × 3 eğrili örnek ağ oluşturur", enabled=_no_edit, title="Örnek ağ")]),
+        ("Düzenle", "big", [
+            Item("rebuild", "Update", "rebuild", ("op", "craftcad.surface_rebuild"),
+                 "Seçili yüzeyi kaynak taslaklarından yeniden kurar", enabled=_surface_active,
+                 title="Yeniden kur"),
+            Item("match", "Match", "match", ("sidebar",),
                  "Komşu yamaya G1 / G2 uyumu: Yüzey panelinde komşu başına (N paneli açılır)",
-                 enabled=_surface_active),
-            _soon("split", "Böl", "split"),
-            _soon("trim_surf", "Kırp", "trim_surf")])]),
-        ("Analiz", [("big", [
-            _an("NONE", "Yok", "an_none", "Analizi kapatır"),
-            _an("ZEBRA", "Zebra", "an_zebra", "Yansıma şeritleri: kırık şerit G0, köşeli şerit G1"),
-            _an("GAUSS", "Gauss", "an_gauss", "Gauss eğriliği (kesin türevlerden)"),
-            _an("MEAN", "Ortalama", "an_mean", "Ortalama eğrilik (kesin türevlerden)"),
-            _an("DEV", "Sapma", "an_dev", "Yüzeyin referans mesh'ten işaretli uzaklığı")])]),
-        ("Referans", [("big", [
-            Item("ref_set", "Referans", "ref_set", ("op", "craftcad.ref_set", {"state": True}),
-                 "Seçili mesh'leri referans yapar (retopoloji kalıbı)"),
-            Item("ref_clear", "Kaldır", "ref_clear", ("op", "craftcad.ref_set", {"state": False}),
-                 "Seçili mesh'lerin referanslığını kaldırır")])]),
+                 enabled=_surface_active, title="Süreklilik uyumu")]),
+        ("Analiz", "big", [
+            _an("NONE", "Off", "an_off", "Analiz kapalı", "Analizi kapatır"),
+            _an("ZEBRA", "Zebra", "zebra", "Zebra", "Yansıma şeritleri: kırık şerit G0, köşeli şerit G1"),
+            _an("GAUSS", "Gauss", "gauss", "Gauss eğriliği", "Gauss eğriliği (kesin türevlerden)"),
+            _an("MEAN", "Mean", "mean", "Ortalama eğrilik", "Ortalama eğrilik (kesin türevlerden)"),
+            _an("DEV", "Deviat.", "deviation", "Sapma", "Yüzeyin referans mesh'ten işaretli uzaklığı")]),
+        ("Referans", "big", [
+            Item("ref_set", "Ref.", "ref_set", ("op", "craftcad.ref_set", {"state": True}),
+                 "Seçili mesh'leri referans yapar (retopoloji kalıbı)", title="Referans yap"),
+            Item("ref_clear", "Clear", "ref_clear", ("op", "craftcad.ref_set", {"state": False}),
+                 "Seçili mesh'lerin referanslığını kaldırır", title="Referansı kaldır")]),
     ]
-    solid_tab = [
-        ("Oluştur", [("big", [_soon(i, n, i, why=SOLID_SOON) for i, n in (
-            ("extrude", "Dikme"), ("revolve", "Döndür"), ("loft", "Loft"), ("sweep", "Süpür"))])]),
-        ("Değiştir", [("big", [_soon(i, n, i, why=SOLID_SOON) for i, n in (
-            ("fillet3d", "Yuvarla"), ("chamfer", "Pah"), ("shell", "Kabuk"), ("hole", "Delik"),
-            ("thicken", "Kalınlaş"), ("pattern3d", "Desen"))])]),
-        ("Birleştir", [("big", [_soon(i, n, i, why=SOLID_SOON) for i, n in (
-            ("union", "Birleşim"), ("subtract", "Çıkar"), ("intersect", "Kesişim"))])]),
+    solid = [
+        ("Oluştur", "big", [_soon(i, n, i, t, why=SOLID_SOON) for i, n, t in (
+            ("extrude", "Extr.", "Uzat"), ("revolve", "Revol.", "Döndürerek"), ("loft", "Loft", "Loft"),
+            ("sweep", "Sweep", "Süpür"), ("shell", "Shell", "Kabuk"))]),
+        ("Boole", "big", [_soon(i, n, i, t, why=SOLID_SOON) for i, n, t in (
+            ("union", "Union", "Birleşim"), ("subtract", "Subtr.", "Çıkar"), ("intersect", "Inters.", "Kesişim"))]),
     ]
-    setting_tab = [
-        ("Görünüm", [("big", [
+    setting = [
+        ("Taslak görünümü", "big", [
+            _cmd("comb", "Comb", "comb", "COMB", "Eğrilik tarağı", "Eğrilik tarağını açar / kapatır", "C",
+                 active=lambda: E() is not None and E().comb),
+            _cmd("align", "Align", "align", "ALIGN", "Görünümü hizala",
+                 "Görünümü taslak / çalışma düzlemine çevirir", "B"),
+            Item("issues", "Issues", "issues", ("issues",), "Kural hatalarını kırmızıyla gösterir / gizler",
+                 enabled=_edit_ok, active=lambda: E() is not None and E().show_issues, title="Hatalar")]),
+        ("Arayüz", "big", [
             Item("gizmo", "Gizmo", "gizmo", ("gizmo",), "Düğüm taşıma gizmosunu gösterir / gizler", "Ctrl+`",
-                 active=_gizmo_on),
-            Item("sidebar", "Panel", "sidebar", ("sidebar",), "Sağ paneli (N) açar / kapatır: CraftCAD sekmesi",
-                 "N", active=_sidebar_on),
-            Item("help", "Kısayollar", "help", ("sidebar",), "Kısayol listesi: N panelinde CraftCAD: Kısayollar"),
-            _soon("units", "Birimler", "units"),
-            _soon("theme", "Tema", "theme")])]),
+                 active=_gizmo_on, title="Gizmo"),
+            Item("sidebar", "Panel", "panel", ("sidebar",), "Sağ paneli (N) açar / kapatır: CraftCAD sekmesi",
+                 "N", active=_sidebar_on, title="Yan panel"),
+            Item("help", "Keys", "keys", ("sidebar",), "Kısayol listesi: N panelinde CraftCAD: Kısayollar",
+                 title="Kısayollar")]),
     ]
-    return [("DRAW", "Çizim", draw_tab), ("SURFACE", "Yüzey", surface_tab),
-            ("SOLID", "Katı", solid_tab), ("SETTING", "Ayarlar", setting_tab)]
+    return {"SURFACE": surface, "SOLID": solid, "SETTING": setting}
 
 
-def _sketch_ok():
-    if E() is not None:
-        return False, "Zaten bir taslak düzenleniyor"
-    return (True, "") if store.is_sketch(bpy.context.active_object) else \
-        (False, "Önce bir taslak objesi seçin")
+TABS = ("DRAW", "SURFACE", "SOLID", "SETTING")
 
 
 def _gizmo_on():
@@ -320,121 +305,87 @@ def _sidebar_on():
     return bool(sp and getattr(sp, "show_region_ui", False))
 
 
-# ---------------------------------------------------------------------------- çizim tuvali
-class Canvas:
-    def __init__(self):
-        self.fills = ({}, {}, {})   # katman (0 zemin, 1 düğme, 2 ikon) -> renk -> üçgenler
-        self.lines = {}             # (renk, kalınlık) -> doğru parçası uçları
-        self.texts = []
-
-    def poly(self, pts, color, layer=2):
-        v = self.fills[layer].setdefault(tuple(color), [])
-        p0 = pts[0]
-        for a, b in zip(pts[1:], pts[2:]):
-            v += (p0, a, b)
-
-    def stroke(self, pts, color, width, closed=False):
-        v = self.lines.setdefault((tuple(color), round(width, 2)), [])
-        seq = list(pts) + ([pts[0]] if closed else [])
-        for a, b in zip(seq, seq[1:]):
-            v += ((a[0], a[1], 0.0), (b[0], b[1], 0.0))
-
-    def rrect(self, x0, y0, x1, y1, r, fill=None, edge=None, width=1.0, layer=1):
-        pts = rrect_pts(x0, y0, x1, y1, r)
-        if fill:
-            self.poly([((x0 + x1) / 2, (y0 + y1) / 2)] + pts + [pts[0]], fill, layer)
-        if edge:
-            self.stroke(pts, edge, width, True)
-
-    def disc(self, x, y, r, color):
-        pts = [(x + r * math.cos(a * math.pi / 6), y + r * math.sin(a * math.pi / 6)) for a in range(13)]
-        self.poly([(x, y)] + pts, color)
-
-    def text(self, x, y, s, size, color, align="left"):
-        self.texts.append((x, y, s, size, color, align))
-
-    def flush(self):
-        sh = gpu.shader.from_builtin("UNIFORM_COLOR")
-        for layer in self.fills:
-            for col, v in layer.items():
-                if v:
-                    sh.uniform_float("color", col)
-                    batch_for_shader(sh, "TRIS", {"pos": v}).draw(sh)
-        sl = gpu.shader.from_builtin("POLYLINE_UNIFORM_COLOR")
-        sl.uniform_float("viewportSize", gpu.state.viewport_get()[2:])
-        for (col, w), v in self.lines.items():
-            if v:
-                sl.uniform_float("lineWidth", w)
-                sl.uniform_float("color", col)
-                batch_for_shader(sl, "LINES", {"pos": v}).draw(sl)
-        for x, y, s, size, col, align in self.texts:
-            blf.size(0, size)
-            w, h = blf.dimensions(0, s)
-            if align == "center":
-                x -= w / 2
-            elif align == "right":
-                x -= w
-            blf.position(0, x, y, 0)
-            blf.color(0, *col)
-            blf.draw(0, s)
+# ---------------------------------------------------------------------------- yerleşim (Figma birimi)
+class Slot:
+    def __init__(self, item, kind, x, y, art_icon=None, art_label=None):
+        self.item, self.kind, self.x, self.y = item, kind, x, y
+        self.art_icon, self.art_label = art_icon, art_label       # Figma'daki şekiller (göreli)
+        k = art.KINDS[kind]
+        self.w, self.h = k["w"], k["h"]
 
 
-def rrect_pts(x0, y0, x1, y1, r, seg=4):
-    r = max(0.0, min(r, (x1 - x0) / 2, (y1 - y0) / 2))
-    out = []
-    for cx, cy, a0 in ((x1 - r, y0 + r, -90), (x1 - r, y1 - r, 0), (x0 + r, y1 - r, 90), (x0 + r, y0 + r, 180)):
-        for i in range(seg + 1):
-            a = math.radians(a0 + 90 * i / seg)
-            out.append((cx + r * math.cos(a), cy + r * math.sin(a)))
-    return out
+class TabLayout:
+    def __init__(self, width):
+        self.width, self.slots, self.seps, self.titles = width, [], [], []    # titles: (anahtar, şekiller)
 
 
-def icon(cv, name, cx, cy, size, color, width):
-    k = size / 24.0
+def layout(tab):
+    d = art.design()
+    lay = TabLayout(d.W + EXTRA_DX)
+    if tab == "DRAW":
+        cut = d.buttons["Finish"].x - 20                         # bunun sağındakiler sağa kayar
+        for did, (it, keep_icon, keep_label) in draw_items().items():
+            b = d.buttons.get(did)
+            if b is None:
+                continue
+            x = b.x + (EXTRA_DX if b.x > cut else 0)
+            lay.slots.append(Slot(it, b.kind, x, b.y, b.icon if keep_icon else None,
+                                  b.label if keep_label else None))
+        px = d.buttons["Midpoint_2"].x + EXTRA_DX
+        for k, mk in enumerate(DRAW_EXTRA):
+            lay.slots.append(Slot(mk(), "pill", px, d.buttons["Tangent"].y + 21 * k))
+        lay.seps = [x + (EXTRA_DX if x > cut else 0) for x in d.seps]
+        for fid, shapes in d.titles.items():
+            dx = EXTRA_DX / 2 if fid == "Frame 26" else 0                # Kısıt başlığı ortada kalsın
+            lay.titles.append(art.moved(shapes, dx, 0))
+        return lay
+    x = 18.0
+    for title, kind, items in other_tabs()[tab]:
+        x0 = x
+        if kind == "big":
+            for it in items:
+                lay.slots.append(Slot(it, "big", x, 45))
+                x += 43
+            x1 = x - 5
+        elif kind == "small":
+            cols = (len(items) + 1) // 2
+            for k, it in enumerate(items):
+                c, r = divmod(k, 2)
+                lay.slots.append(Slot(it, "small", x + 50 * c, (45.35, 79.65)[r]))
+            x1 = x + 50 * cols - 6
+        else:
+            cols = (len(items) + 2) // 3
+            for k, it in enumerate(items):
+                c, r = divmod(k, 3)
+                lay.slots.append(Slot(it, "pill", x + 73 * c, (50, 71, 92)[r]))
+            x1 = x + 73 * cols - 4
+        lay.titles.append(art.place(art.text(title, 10, art.FG), cx=(x0 + x1) / 2, bottom=124.98))
+        lay.seps.append(x1 + 14)
+        x = x1 + 29
+    lay.seps.pop()                          # son grubun sağında ayraç yok
+    return lay
 
-    def P(u, v):
-        return (cx + (u - 12) * k, cy + (v - 12) * k)
 
-    for prim in ICONS.get(name, ()):
-        t = prim[0]
-        if t in ("l", "p"):
-            cv.stroke([P(*q) for q in prim[1]], color, width, t == "p")
-        elif t == "c":
-            _, x, y, r = prim
-            cv.stroke([P(x + r * math.cos(a * math.pi / 16), y + r * math.sin(a * math.pi / 16))
-                       for a in range(32)], color, width, True)
-        elif t == "a":
-            _, x, y, r, a0, a1 = prim
-            n = max(4, int(abs(a1 - a0) / 10))
-            cv.stroke([P(x + r * math.cos(math.radians(a0 + (a1 - a0) * i / n)),
-                         y + r * math.sin(math.radians(a0 + (a1 - a0) * i / n))) for i in range(n + 1)],
-                      color, width)
-        elif t == "d":
-            q = P(prim[1], prim[2])
-            cv.disc(q[0], q[1], max(1.6 * k, 1.4), color)
-        elif t == "f":
-            pts = [P(*q) for q in prim[1]]
-            cv.poly(pts, color)
-        elif t == "D":
-            pts = [P(*q) for q in prim[1]]
-            dash = 2.4 * k
-            for a, b in zip(pts, pts[1:]):
-                L = math.dist(a, b)
-                n = max(1, int(L / dash))
-                for i in range(0, n, 2):
-                    t0, t1 = i / n, min(1.0, (i + 1) / n)
-                    cv.stroke([(a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0),
-                               (a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1)], color, width)
+_LAYOUT = {}
 
 
-# ---------------------------------------------------------------------------- yerleşim
+def tab_layout(tab):
+    """Sekme yerleşimi (şekiller pahalı, bir kez kurulur; düğmeler her çizimde yeniden okunur)."""
+    if tab not in _LAYOUT:
+        _LAYOUT[tab] = layout(tab)
+    return _LAYOUT[tab]
+
+
+# ---------------------------------------------------------------------------- bölge yerleşimi
 class Layout:
     def __init__(self):
-        self.hits = []              # (x0, y0, x1, y1, tür, yük)
+        self.hits = []              # (x0, y0, x1, y1, tür, yük) bölge pikseli
         self.panel = None
         self.toggle = None
         self.s = 1.0
+        self.ox = self.oy = 0
         self.buttons = {}           # düğme kimliği -> (x0, y0, x1, y1, Item)
+        self.flyout = None
 
     def at(self, x, y):
         for x0, y0, x1, y1, kind, payload in reversed(self.hits):
@@ -462,25 +413,9 @@ def _bounds(region, area):
     return left, right, top
 
 
-def _group_width(blocks):
-    w = 0
-    for kind, items in blocks:
-        if w:
-            w += BIG_GAP
-        if kind == "big":
-            w += len(items) * BIG_W + (len(items) - 1) * BIG_GAP
-        elif kind == "small":
-            cols = math.ceil(len(items) / 2)
-            w += cols * SMALL_W + (cols - 1) * SMALL_GX
-        else:
-            cols = math.ceil(len(items) / 3)
-            w += cols * PILL_W + (cols - 1) * PILL_GX
-    return w
-
-
-def _tab_width(groups):
-    w = sum(_group_width(b) for _, b in groups) + GROUP_GAP * (len(groups) - 1)
-    return w + 2 * PAD
+def _hovered(region, kind, payload):
+    h = STATE["hover"]
+    return h is not None and h[0] == region.as_pointer() and h[1] == kind and h[2] == payload
 
 
 # ---------------------------------------------------------------------------- çizim
@@ -493,233 +428,229 @@ def _draw():
     left, right, top = _bounds(region, area)
     lay = Layout()
     LAYOUTS[region.as_pointer()] = lay
-    cv = Canvas()
-    gpu.state.blend_set("ALPHA")
+    gpu.state.blend_set("ALPHA_PREMULT")
+    try:
+        _draw_toggle(lay, region, ui, right, top)
+        if OPEN[0]:
+            _draw_ribbon(lay, region, ui, left, top)
+        tx0, ty0, tx1, ty1 = lay.toggle
+        if _hovered(region, "toggle", None):
+            _tip(tx1 - 230 * ui, ty0 - 6 * ui, ui, ["CraftCAD şeridi", "Şeridi açar / kapatır"], None)
+    finally:
+        gpu.state.blend_set("NONE")
 
-    # aç / kapa düğmesi: sağ üstte, gezinme gizmosunun solunda
-    t = TOGGLE * ui
-    tx1 = right - 128 * ui
-    ty1 = top - 10 * ui
-    tx0, ty0 = tx1 - t, ty1 - t
+
+def _draw_toggle(lay, region, ui, right, top):
+    w, h = 44, 30
+    tx1 = round(right - 128 * ui)
+    ty1 = round(top - 10 * ui)
+    tx0, ty0 = tx1 - round(w * ui), ty1 - round(h * ui)
     hov = _hovered(region, "toggle", None)
-    cv.rrect(tx0, ty0, tx1, ty1, 6 * ui, BTN_ACTIVE if OPEN[0] else (BTN_HOVER if hov else BG),
-             EDGE_ACTIVE if OPEN[0] or hov else BORDER, 1.2 * ui)
-    cv.text((tx0 + tx1) / 2, ty0 + 9.5 * ui, "Cr", 14 * ui, TEXT, "center")
+    state = "select" if OPEN[0] else ("hover" if hov else "normal")
+    sp = art.sprite(("toggle", state), lambda: art.background("small", state) + art.icon_at("logo-icon", 22, 15),
+                    0, 0, w, h, ui)
+    art.blit(sp, tx0, ty1)
     lay.toggle = (tx0, ty0, tx1, ty1)
     lay.hits.append((tx0, ty0, tx1, ty1, "toggle", None))
 
-    if OPEN[0]:
-        all_tabs = tabs()
-        cur = next((tb for tb in all_tabs if tb[0] == STATE["tab"]), all_tabs[0])
-        need = max(_tab_width(cur[2]), 520)
-        avail = tx0 - 10 * ui - (left + 8 * ui)
-        s = ui * max(0.55, min(1.0, avail / (need * ui))) if avail > 0 else ui * 0.55
-        lay.s = s
-        x0 = left + 8 * ui
-        y1 = top - 8 * ui
-        X = lambda fx: x0 + fx * s                                  # noqa: E731
-        Y = lambda fy: y1 - fy * s                                  # noqa: E731
-        px1 = X(need)
-        lay.panel = (x0, Y(H), px1, y1)
-        cv.rrect(x0, Y(H), px1, y1, 8 * s, BG, BORDER, 1.0 * s, layer=0)
-        lay.hits.append((x0, Y(H), px1, y1, "panel", None))
-        _draw_tabs(cv, lay, region, all_tabs, X, Y, s)
-        cv.stroke([(X(1), Y(SEP_Y)), (px1 - 1 * s, Y(SEP_Y))], LINE, 1.0 * s)
-        _draw_body(cv, lay, region, cur[2], X, Y, s)
-    cv.flush()
 
-    ov = Canvas()
-    if hov:
-        _tip(ov, lay, tx1 - 200 * ui, ty0 - 6 * ui, ui,
-             ["CraftCAD şeridi", "Şeridi açar / kapatır"], None)
-    if OPEN[0]:
-        _draw_flyout(ov, lay, region, lay.s)
-        _draw_tooltip(ov, lay, region, lay.s)
-    ov.flush()
-    gpu.state.blend_set("NONE")
+def _draw_ribbon(lay, region, ui, left, top):
+    tab = STATE["tab"]
+    tl = tab_layout(tab)
+    avail = lay.toggle[0] - 10 * ui - (left + 8 * ui)
+    f = next((f for f in FITS if tl.width * ui * f <= avail), FITS[-1])
+    s = ui * f
+    ox, oy = round(left + 8 * ui), round(top - 8 * ui)
+    lay.s, lay.ox, lay.oy = s, ox, oy
+    d = art.design()
+    W = tl.width
 
-
-def _hovered(region, kind, payload):
-    h = STATE["hover"]
-    return h is not None and h[0] == region.as_pointer() and h[1] == kind and h[2] == payload
+    def static():
+        out = [art.rect(0, 0, W, 147, 12, "#323840"), art.rect(1, 38, W - 2, 1, 0, "#45505E")]
+        out += d.logo
+        out += [art.rect(x, 45, 1, 84, 0, "#40566F") for x in tl.seps]
+        for sh in tl.titles:
+            out += sh
+        clip = art.svgr.rrect_polys(0, 0, W, 147, 12)               # Figma'daki çerçeve kırpması
+        out = [art.svgr.Shape(sh.polys, sh.rgba, sh.clips + [clip]) for sh in out]
+        out.append(art.ring(0.5, 0.5, W - 1, 146, 11.5, "#46505E"))
+        return out
+    art.blit(art.sprite(("static", tab, W), static, 0, 0, W, 147, s), ox, oy)
+    lay.panel = (ox, oy - 147 * s, ox + W * s, oy)
+    lay.hits.append(lay.panel + ("panel", None))
+    _draw_tabs(lay, region, s)
+    for sl in tl.slots:
+        _button(lay, region, sl, s)
+    _draw_flyout(lay, region, s)
+    _draw_tooltip(lay, region, s)
 
 
-def _draw_tabs(cv, lay, region, all_tabs, X, Y, s):
-    # logo: büyük "Cr", yanında "Craft" / "CAD"
-    cv.text(X(14), Y(TAB_Y + 21), "Cr", 21 * s, TEXT)
-    cv.text(X(45), Y(TAB_Y + 10), "Craft", 9.5 * s, TEXT)
-    cv.text(X(45), Y(TAB_Y + 21), "CAD", 10.5 * s, TEXT)
-    x = 114
-    for tid, name, _ in all_tabs:
-        blf.size(0, 13 * s)
-        w = blf.dimensions(0, name)[0] / s + 44
-        on = tid == STATE["tab"]
-        hov = _hovered(region, "tab", tid)
-        if on or hov:
-            cv.rrect(X(x), Y(TAB_Y + TAB_H), X(x + w), Y(TAB_Y), 6 * s, TAB_ACTIVE if on else BTN)
-        cv.text(X(x + w / 2), Y(TAB_Y + 17.5), name, 13 * s, TEXT if on else CAPTION, "center")
-        lay.hits.append((X(x), Y(TAB_Y + TAB_H), X(x + w), Y(TAB_Y), "tab", tid))
-        x += w + 10
-    if E() is not None:
-        e = E()
-        cv.text(X(x + 14), Y(TAB_Y + 17.5), f"Düzenleniyor: {e.obj.name} · {'3B' if e.dim3 else '2B'}",
-                11 * s, CAPTION)
+def _tab_label(t, on):
+    """Sekme yazısı (mutlak şerit birimi). Seçili sekme Bold, Figma'daki Draw gibi; aynı taban ve orta."""
+    d = art.design()
+    if on == (t == "DRAW"):                 # Figma'da olan hâl: Draw seçili, öbürleri değil
+        return d.tab_labels[t]
+    b = art.bbox(d.tab_labels[t])
+    name = {"DRAW": "Draw", "SURFACE": "Surface", "SOLID": "Solid", "SETTING": "Setting"}[t]
+    sh = art.text(name, 15, art.FG, "Bold" if on else "Medium")
+    bb = art.bbox(sh)
+    return art.moved(sh, (b[0] + b[2]) / 2 - (bb[0] + bb[2]) / 2, d.tab_base[t])
 
 
-def _draw_body(cv, lay, region, groups, X, Y, s):
-    gx = PAD
-    for gi, (caption, blocks) in enumerate(groups):
-        if gi:
-            sep = gx - GROUP_GAP / 2
-            cv.stroke([(X(sep), Y(BODY_Y + 2)), (X(sep), Y(BODY_Y + 86))], LINE, 1.0 * s)
-        x = gx
-        for kind, items in blocks:
-            if kind == "big":
-                for it in items:
-                    _button(cv, lay, region, it, "big", X(x), Y(BODY_Y + BIG_H), X(x + BIG_W), Y(BODY_Y), s)
-                    x += BIG_W + BIG_GAP
-                x -= BIG_GAP
-            else:
-                rows = 2 if kind == "small" else 3
-                w, h, gxx, gyy = (SMALL_W, SMALL_H, SMALL_GX, SMALL_GY) if kind == "small" else \
-                    (PILL_W, PILL_H, PILL_GX, PILL_GY)
-                y0 = BODY_Y if kind == "small" else BODY_Y + 5
-                cols = math.ceil(len(items) / rows)
-                for k, it in enumerate(items):
-                    r, c = divmod(k, cols)
-                    bx, by = x + c * (w + gxx), y0 + r * (h + gyy)
-                    _button(cv, lay, region, it, kind, X(bx), Y(by + h), X(bx + w), Y(by), s)
-                x += cols * w + (cols - 1) * gxx
-            x += BIG_GAP
-        x -= BIG_GAP
-        if caption:
-            cv.text(X((gx + x) / 2), Y(CAPTION_Y), caption, 10.5 * s, CAPTION, "center")
-        gx = x + GROUP_GAP
+def _draw_tabs(lay, region, s):
+    d = art.design()
+    sx, sy, sw, sh = d.tab_sel
+    for t in TABS:
+        b = art.bbox(d.tab_labels[t])
+        x0 = (b[0] + b[2]) / 2 - sw / 2
+        on = t == STATE["tab"]
+        if on or _hovered(region, "tab", t):
+            col = "#2F4971" if on else "#30425C"
+            art.blit(art.sprite(("tabbg", col), lambda col=col: [art.rect(0, 0, sw, sh, 7, col)],
+                                x0, sy, sw, sh, s), lay.ox, lay.oy)
+        _blit_abs(("tablab", t, on), lambda t=t, on=on: _tab_label(t, on), s, lay)
+        lay.hits.append((lay.ox + x0 * s, lay.oy - (sy + sh) * s, lay.ox + (x0 + sw) * s, lay.oy - sy * s, "tab", t))
 
 
-def _button(cv, lay, region, it, kind, x0, y0, x1, y1, s):
+_ABS = {}
+
+
+def _blit_abs(key, shapes_fn, s, lay):
+    """Mutlak (şerit birimli) şekilleri kendi kutularında rasterle ve koy."""
+    if key not in _ABS:
+        sh = shapes_fn()
+        b = art.bbox(sh)
+        _ABS[key] = (art.moved(sh, -b[0], -b[1]), b) if b else ([], None)
+    sh, b = _ABS[key]
+    if sh:
+        art.blit(art.sprite(key, lambda: sh, b[0], b[1], b[2] - b[0], b[3] - b[1], s), lay.ox, lay.oy)
+
+
+def _state(region, it):
     ok, _ = it.enabled()
-    on = ok and it.active()
-    hov = ok and (_hovered(region, "item", it.id) or _hovered(region, "arrow", it.id))
-    fly = STATE["flyout"] is not None and STATE["flyout"][1] == it.id
-    if kind == "pill":
-        fill = BTN_ACTIVE if on else (BTN_HOVER if hov or fly else PILL)
-        edge = EDGE_ACTIVE if on else (EDGE_PILL if ok else BTN_DIM)
-        cv.rrect(x0, y0, x1, y1, (y1 - y0) / 2, fill if ok else BTN_DIM, edge, 1.0 * s)
-    else:
-        fill = BTN_ACTIVE if on else (BTN_HOVER if hov or fly else BTN)
-        cv.rrect(x0, y0, x1, y1, 4 * s, fill if ok else BTN_DIM,
-                 EDGE_ACTIVE if on else None, 1.2 * s)
-    col = TEXT if ok else TEXT_DIM
-    name = it.shown_icon()
-    if kind == "big":
-        icon(cv, name, (x0 + x1) / 2, y1 - 22 * s, 22 * s, col, 1.5 * s)
-        _fit_text(cv, it.label, (x0 + x1) / 2, y0 + 10 * s, 11 * s, x1 - x0 + 6 * s, col)
-    elif kind == "small":
-        icon(cv, name, (x0 + x1) / 2, y1 - 11 * s, 15 * s, col, 1.3 * s)
-        _fit_text(cv, it.label, (x0 + x1) / 2, y0 + 3.5 * s, 9.5 * s, x1 - x0 - 2 * s, col)
-    else:
-        icon(cv, name, x0 + 10 * s, (y0 + y1) / 2, 11 * s, col, 1.1 * s)
-        _fit_text(cv, it.label, x0 + 19 * s, y0 + 4.5 * s, 9.5 * s, x1 - x0 - 22 * s, col, "left")
+    if not ok:
+        return "off"
+    if it.active():
+        return "select"
+    f = STATE["flyout"]
+    if _hovered(region, "item", it.id) or _hovered(region, "arrow", it.id) or (f is not None and f[1] == it.id):
+        return "hover"
+    return "normal"
+
+
+def _button(lay, region, sl, s):
+    it = sl.item
+    state = _state(region, it)
+    art.blit(art.sprite(("bg", sl.kind, state, it.special), lambda: art.background(sl.kind, state, it.special),
+                        sl.x, sl.y, sl.w, sl.h, s), lay.ox, lay.oy)
+    # ikon: değişkenli düğmede seçilen değişkenin ikonu (ilk değişkende Figma'daki ikon kalır)
+    vi = it.variant_index() if it.variants and not it.flyout_only else 0
+    icon_name = it.variants[vi].icon if vi else it.icon
+    use_art = sl.art_icon if vi == 0 else None
+    off = state == "off"
+
+    def fg():
+        sh = art.foreground(sl.kind, icon_name, it.label, (use_art, sl.art_label))
+        return art.tinted(sh, art.DIM_ALPHA) if off else sh
+    art.blit(art.sprite(("fg", it.id, icon_name, off), fg, sl.x, sl.y, sl.w, sl.h, s), lay.ox, lay.oy)
+    if sl.kind == "big" and it.variants and not it.flyout_only and not off:
+        art.blit(art.sprite(("tri",), art.triangle, sl.x, sl.y, sl.w, sl.h, s), lay.ox, lay.oy)
+    x0, y1 = lay.ox + sl.x * s, lay.oy - sl.y * s
+    x1, y0 = x0 + sl.w * s, y1 - sl.h * s
     lay.hits.append((x0, y0, x1, y1, "item", it.id))
     lay.buttons[it.id] = (x0, y0, x1, y1, it)
-    if it.variants:                                     # açılır menü üçgeni: sağ alt köşe
-        a = (8 if kind == "big" else 6) * s
-        cv.poly([(x1 - 2 * s, y0 + 2 * s), (x1 - 2 * s, y0 + 2 * s + a), (x1 - 2 * s - a, y0 + 2 * s)],
-                CAPTION if ok or it.flyout_only else TEXT_DIM)
+    if sl.kind == "big" and it.variants and not it.flyout_only:      # üçgen: menüyü açar
         lay.hits.append((x1 - 14 * s, y0, x1, y0 + 14 * s, "arrow", it.id))
 
 
-def _fit_text(cv, s_, cx, y, size, maxw, col, align="center"):
-    blf.size(0, size)
-    while size > 6 and blf.dimensions(0, s_)[0] > maxw:
-        size -= 0.5
-        blf.size(0, size)
-    cv.text(cx, y, s_, size, col, align)
-
-
 def _find(item_id):
-    for _, _, groups in tabs():
-        for _, blocks in groups:
-            for _, items in blocks:
-                for it in items:
-                    if it.id == item_id:
-                        return it
+    for tab in TABS:
+        for sl in tab_layout(tab).slots:
+            if sl.item.id == item_id:
+                return sl.item
     return None
 
 
-def _draw_flyout(cv, lay, region, s):
+# ---------------------------------------------------------------------------- açılır menü
+MENU_ROW = 26           # sub-menu-preview.svg: satır aralığı 26, ikon ortası x 20, yazı solu 39
+
+
+def _draw_flyout(lay, region, s):
     f = STATE["flyout"]
     if f is None or f[0] != region.as_pointer() or f[1] not in lay.buttons:
         return
     x0, y0, x1, y1, it = lay.buttons[f[1]]
-    row = 22 * s
-    w = 180 * s
-    fy1 = y0 - 4 * s
-    fy0 = fy1 - row * len(it.variants) - 8 * s
-    cv.rrect(x0, fy0, x0 + w, fy1, 6 * s, TIP_BG, BORDER, 1.0 * s)
-    lay.hits.append((x0, fy0, x0 + w, fy1, "panel", None))
-    cur = it.current()
+    n = len(it.variants)
+    wu = max(138, 39 + max(art.text_width(v.label, 10) for v in it.variants) + 16)
+    hu = 10 + MENU_ROW * n
+    mx = round(x0)
+    my = round(y0 - 4 * s)                                      # menünün üstü (y yukarı)
+    cur = it.variant_index() if not it.flyout_only else -1
+
+    def bg():
+        return [art.rect(0.5, 0.5, wu - 1, hu - 1, 6.5, "#30425C"), art.ring(0.5, 0.5, wu - 1, hu - 1, 6.5, "#3B587F")]
+    art.blit(art.sprite(("menu", wu, hu), bg, 0, 0, wu, hu, s), mx, my)
+    lay.flyout = (mx, my - hu * s, mx + wu * s, my)
+    lay.hits.append(lay.flyout + ("panel", None))
     for k, v in enumerate(it.variants):
-        ry1 = fy1 - 4 * s - k * row
-        ry0 = ry1 - row
         ok, _ = v.enabled()
-        hov = _hovered(region, "fly", (it.id, k))
-        if ok and (hov or (v is cur and not it.flyout_only)):
-            cv.rrect(x0 + 3 * s, ry0 + 1 * s, x0 + w - 3 * s, ry1 - 1 * s, 4 * s,
-                     BTN_HOVER if hov else BTN_ACTIVE)
-        col = TEXT if ok else TEXT_DIM
-        icon(cv, v.icon, x0 + 15 * s, (ry0 + ry1) / 2, 14 * s, col, 1.2 * s)
-        cv.text(x0 + 30 * s, ry0 + 7 * s, v.label, 11 * s, col)
-        if v.key:
-            cv.text(x0 + w - 10 * s, ry0 + 7 * s, v.key, 10 * s, CAPTION if ok else TEXT_DIM, "right")
-        lay.hits.append((x0, ry0, x0 + w, ry1, "fly", (it.id, k)))
-    lay.flyout = (x0, fy0, x0 + w, fy1)
+        on = _hovered(region, "fly", (it.id, k))
+        ry = 5 + MENU_ROW * k
+        if ok and (on or k == cur or (it.flyout_only and v.active())):
+            op = 1.0 if on else 0.5
+            art.blit(art.sprite(("mrow", wu, op), lambda op=op: [art.rect(0, 0, wu - 8, MENU_ROW, 5, "#2F4971", op)],
+                                4, ry, wu - 8, MENU_ROW, s), mx, my)
+
+        def fg(v=v, ok=ok, k=k):
+            cy = 18 + MENU_ROW * k
+            sh = art.icon_at(v.icon, 20.25, cy) + art.place(art.text(v.label, 10, art.WHITE), left=39, cy=cy)
+            return sh if ok else art.tinted(sh, art.DIM_ALPHA)
+        art.blit(art.sprite(("mfg", it.id, k, ok), fg, 0, 0, wu, hu, s), mx, my)
+        lay.hits.append((mx, my - (ry + MENU_ROW) * s, mx + wu * s, my - ry * s, "fly", (it.id, k)))
 
 
-def _draw_tooltip(cv, lay, region, s):
+# ---------------------------------------------------------------------------- ipucu
+def _draw_tooltip(lay, region, s):
     h = STATE["hover"]
     if h is None or h[0] != region.as_pointer() or time.monotonic() - STATE["hover_t"] < 0.5:
         return
     if h[1] == "item" and h[2] in lay.buttons:
+        if STATE["flyout"] is not None:
+            return
         x0, y0, x1, y1, it = lay.buttons[h[2]]
         target = it.current() if it.variants and not it.flyout_only else it
-    elif h[1] == "fly":
-        it = _find(h[2][0])
-        if it is None or h[2][0] not in lay.buttons:
-            return
+        name = it.title if target is it else f"{it.title}: {target.title}"
+    elif h[1] == "fly" and h[2][0] in lay.buttons and lay.flyout:
+        it = lay.buttons[h[2][0]][4]
         target = it.variants[h[2][1]]
-        x0 = lay.buttons[h[2][0]][0] + 186 * s
-        y0 = lay.flyout[3] if hasattr(lay, "flyout") else lay.buttons[h[2][0]][1]
-        y0 += 4 * s
+        name = target.title
+        x0, y0 = lay.flyout[2] + 6 * s, lay.flyout[3]
     else:
         return
-    if STATE["flyout"] is not None and h[1] == "item":
-        return
     ok, why = target.enabled()
-    head = target.label + (f"  ({target.key})" if target.key else "")
-    lines = [head]
+    lines = [name + (f"  ({target.key})" if target.key else "")]
     if target.tip:
         lines.append(target.tip)
-    if it.variants and h[1] == "item":
+    if it.variants and h[1] == "item" and not it.flyout_only:
         lines.append("Köşedeki üçgen: diğer seçenekler")
-    _tip(cv, lay, x0, y0 - 6 * s, s, lines, None if ok else why)
+    _tip(x0, y0 - 6 * s, s, lines, None if ok else why)
 
 
-def _tip(cv, lay, x, ytop, s, lines, warn):
-    size = 11 * s
-    blf.size(0, size)
-    rows = lines + ([warn] if warn else [])
-    w = max(blf.dimensions(0, r)[0] for r in rows) + 16 * s
-    h = len(rows) * 16 * s + 8 * s
+def _tip(x, ytop, s, lines, warn):
+    rows = [(lines[0], 11, art.WHITE)] + [(r, 10, art.FG) for r in lines[1:]]
+    if warn:
+        rows.append((warn, 10, WARN))
+    wu = max(art.text_width(t, sz) for t, sz, _ in rows) + 20
+    hu = 12 + 16 * len(rows)
+
+    def shapes():
+        out = [art.rect(0.5, 0.5, wu - 1, hu - 1, 6.5, "#30425C"), art.ring(0.5, 0.5, wu - 1, hu - 1, 6.5, "#3B587F")]
+        for k, (t, sz, col) in enumerate(rows):
+            out += art.moved(art.text(t, sz, col), 10, 21 + 16 * k)
+        return out
     region = bpy.context.region
-    x = max(4 * s, min(x, region.width - w - 4 * s))
-    cv.rrect(x, ytop - h, x + w, ytop, 5 * s, TIP_BG, BORDER, 1.0 * s)
-    y = ytop - 17 * s
-    for k, r in enumerate(rows):
-        col = NOTE if warn and k == len(rows) - 1 else (TEXT if k == 0 else CAPTION)
-        cv.text(x + 8 * s, y, r, size, col)
-        y -= 16 * s
+    x = round(max(4, min(x, region.width - wu * s - 4)))
+    art.blit(art.sprite(("tip", tuple((t, sz) for t, sz, _ in rows)), shapes, 0, 0, wu, hu, s), x, round(ytop))
 
 
 # ---------------------------------------------------------------------------- olaylar
@@ -756,7 +687,7 @@ def _tip_redraw():
 def maybe_close_flyout(region, x, y):
     f = STATE["flyout"]
     lay = LAYOUTS.get(region.as_pointer())
-    if f is None or lay is None or not hasattr(lay, "flyout"):
+    if f is None or lay is None or lay.flyout is None:
         return
     x0, y0, x1, y1 = lay.flyout
     m = 50 * lay.s
@@ -803,16 +734,17 @@ def click(context, event, region, x, y):
     return True
 
 
-def _ensure_edit(context, region):
-    """Taslak düzenlenmiyorsa: etkin obje taslaksa onu aç; değilse Taslak menüsünü aç."""
+def _ensure_edit(context, tool=None):
+    """Taslak düzenlenmiyorsa: etkin obje taslaksa onu aç; değilse yeni taslak aç (3B; yalnız
+    2B'de olan araçlar için XY taslağı)."""
     if E() is not None:
         return E()
     if store.is_sketch(context.active_object):
         bpy.ops.craftcad.sketch_edit("INVOKE_DEFAULT")
-        return E()
-    STATE["tab"] = "DRAW"
-    STATE["flyout"] = (region.as_pointer(), "new_sketch")
-    return None
+    else:
+        from .edit import ONLY_2D
+        bpy.ops.craftcad.new_sketch("INVOKE_DEFAULT", plane="XY" if tool in ONLY_2D else "3D")
+    return E()
 
 
 def run(context, event, region, it):
@@ -821,10 +753,11 @@ def run(context, event, region, it):
         return
     k = a[0]
     e = E()
-    if k == "tool":
-        e = _ensure_edit(context, region)
+    if k in ("tool", "tool_fn"):
+        name = a[1]() if k == "tool_fn" else a[1]
+        e = _ensure_edit(context, name)
         if e is not None:
-            if not e.set_tool(a[1]):
+            if not e.set_tool(name):
                 e.say("Bu araç bu taslak türünde yok", True)
             e.status(context)
     elif k == "cmd" and e is not None:
@@ -835,18 +768,18 @@ def run(context, event, region, it):
             e.say("Önce Seç aracıyla düğüm ya da öğe seçin", True)
         else:
             bpy.ops.craftcad.node_transform("INVOKE_DEFAULT", mode=a[1])
-    elif k == "plane" and e is not None and e.dim3:
-        e.start_depth(a[1], e.anchor(), event.mouse_region_x, event.mouse_region_y)
+    elif k == "plane":
+        if e is None:
+            bpy.ops.craftcad.new_sketch("INVOKE_DEFAULT", plane="3D")
+            e = E()
+        if e is not None and e.dim3:
+            e.start_depth(a[1], e.anchor(), event.mouse_region_x, event.mouse_region_y)
     elif k == "issues" and e is not None:
         e.show_issues = not e.show_issues
         if e.show_issues:
             e.refresh_report()
     elif k == "exit" and e is not None:
         e.request_exit(context, a[1])
-    elif k == "edit":
-        bpy.ops.craftcad.sketch_edit("INVOKE_DEFAULT")
-    elif k == "new":
-        bpy.ops.craftcad.new_sketch(plane=a[1])
     elif k == "op":
         mod, name = a[1].split(".")
         getattr(getattr(bpy.ops, mod), name)("INVOKE_DEFAULT", **(a[2] if len(a) > 2 else {}))
@@ -912,3 +845,6 @@ def unregister():
         bpy.types.SpaceView3D.draw_handler_remove(h, "WINDOW")
     _handles.clear()
     LAYOUTS.clear()
+    _ABS.clear()
+    _LAYOUT.clear()
+    art.clear()

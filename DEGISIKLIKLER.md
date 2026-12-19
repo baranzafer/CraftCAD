@@ -1,5 +1,48 @@
 # Değişiklikler
 
+## 0.3.9 — Şerit birebir Figma tasarımından
+
+0.3.8'deki şerit tasarıma benzetilerek elle çizilmişti; artık kullanıcının Figma'dan dışa
+aktardığı dosyalardan **birebir** çiziliyor. 0.3.8'in görünüşü `serit-taslak-1` etiketinde saklı.
+
+- **Kaynak:** `ui/figma/` klasöründeki SVG'ler (main-preview, durumlar, ikonlar, açılır menü) ve
+  IBM Plex Sans fontu. Eklentinin kendi SVG rasterleyicisi (`ui/svgr.py`) ve font okuyucusu
+  (`ui/ttf.py`) bunları kenar yumuşatmalı dokulara çevirir; Draw sekmesi tasarımdaki konumlarla,
+  aynı ikon ve yazı şekilleriyle çizilir. Figma çıktısıyla piksel karşılaştırması: fark yalnızca
+  bilinçli değişikliklerde (aşağıda).
+- **Yazılar:** IBM Plex Sans Medium (düğmeler 11 / 10 px, sekmeler 15 px, seçili sekme Bold),
+  Figma'daki gibi harf çifti aralıklarıyla. Blender'ın kendi yazı tipi değişmez.
+- **Durumlar:** normal, üstünde, seçili ve kullanılamaz Figma'daki durum dosyalarından. Küçük
+  düğme ve haplar için üstünde / seçili / kullanılamaz tasarımda yoktu; aynı renklerden türetildi.
+  Kullanılamaz düğmede ikon ve yazı soluk (%35).
+- **Tasarımdaki düğmelerin işlevleri:** Select, Line, Arc (merkezli; 3 noktalı ve teğet yay
+  sonra), Circle (Circle 2 pt; 3 pt sonra), Spline (geçen / CV), Delete, Plane (çalışma düzlemi
+  XY / XZ / YZ + derinlik), Rotate, Move, Constr., Snap, Tangent, Paralel, Equal, Vertical ve
+  Horizont. (2B'de yatay / dikey, 3B'de eksene paralel), Perpendi., Midpoint, Fix/Lock,
+  Point on., Finish, Dismis. Henüz olmayanlar (Recta., Polyg., Slot, Point, Text, Mirror,
+  Divide, Trim, Fillet, Offset, desenler, Copy, Visible., Coinciden., Concentr., Collinear)
+  kullanılamaz durumda yerinde.
+- **Tasarımda değiştirilenler** (Figma'da düzeltilebilir):
+  - İkinci "Divide" (ikonu izdüşüm) → **Project** (İzdüşür).
+  - İkinci "Equal" → **Smooth** (G2), yeni ikon.
+  - "Radius" → **Dimens.** (Ölçü aracı uzunluk, çap, yarıçap ve mesafeyi birlikte yapar).
+  - İkinci "Midpoint" → **Junction** (birleşim sürekliliği), yeni ikon.
+  - Yeni hap sütunu: **On plane** (düzlem üstünde); Finish / Dismis 73 px sağa, Kısıt başlığı
+    ortada kalsın diye kaydırıldı.
+- **Yeni sekme içerikleri** (tasarımda boştu; aynı bileşenlerle, yeni ikonlarla):
+  - Surface: Edges, Netw., Demo | Update, Match | Off, Zebra, Gauss, Mean, Deviat. | Ref., Clear.
+  - Solid (hepsi henüz yok): Extr., Revol., Loft, Sweep, Shell | Union, Subtr., Inters.
+  - Setting: Comb, Align, Issues | Gizmo, Panel, Keys.
+  - Yeni ikonlar `ui/figma/claude/` klasöründe (36 adet, `devkit/tools/make_icons.py`).
+    Figma'da yeniden çizilen ikon `ui/figma/` klasörüne aynı adla konunca o kullanılır.
+- **Taslak başlatma:** taslak düzenlenmiyorken bir çizim aracına basmak seçili taslağı açar;
+  seçili taslak yoksa yeni **3B taslak** açar (Circle / Arc henüz yalnız 2B'de olduğu için onlar
+  XY taslağı açar). Plane menüsü de taslak yoksa 3B taslak açıp düzlemi seçtirir.
+- Açılır menü Figma'daki alt menü gibi (Circle 2 pt / 3 pt); etkin seçenek işaretli.
+- Sağ üstteki aç / kapa düğmesi Figma'daki logo ikonuyla.
+- Geliştirici: `devkit/tools/bar_preview.py` şeridi Blender penceresi olmadan çizip Figma'yla
+  karşılaştırır; `devkit/tools/svg_png.py` SVG'yi PNG'ye çevirir.
+
 ## 0.3.8 — CraftCAD şeridi (kullanıcının Figma tasarımı)
 
 - 3B görünümün üstünde koyu **CraftCAD şeridi**: sekmeler (Çizim, Yüzey, Katı, Ayarlar), büyük
