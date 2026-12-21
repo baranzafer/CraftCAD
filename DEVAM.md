@@ -1,0 +1,85 @@
+# Yeni sohbette devam
+
+Bu dosya, Claude ile yürütülen geliştirme sohbetinin devir notudur. Başka bir bilgisayarda
+(ya da claude.ai/code'da) yeni bir Claude sohbeti açıp şunu yazmanız yeterli:
+
+> `baranzafer/CraftCAD` deposundaki `DEVAM.md`, `DEGISIKLIKLER.md` ve `TASARIM.md`'yi oku ve
+> kaldığımız yerden devam et.
+
+Son durum: **0.3.9**, commit `882e91e` (2026-12-19).
+
+## Çalışma kuralları (kullanıcının kalıcı istekleri)
+
+- **Dil:** Kullanıcıyla Türkçe konuşulur.
+- **Kesinlik ilkesi:** Kesin, tamamen hesaplanabilir eğrilerden kusursuz yüzey. Bu ilkeyi
+  zayıflatabilecek her değişiklikte önce riskler raporlanır ve onay beklenir. Risk
+  değerlendirmesinde SolidWorks ve Inventor'daki uygulamalar da göz önüne alınır.
+- **Yüzey yönü:** SubD kullanılmaz. Eğriye kesin oturan dolgu (fair-fill) yönünde gidilir.
+- **Arayüz:**
+  - Kullanıcının kendi Figma tasarımı birebir uygulanır.
+  - Blender'ın genel teması ve yazı tipi değiştirilmez.
+  - Sol alttaki araç bilgisi ve düğüm taşıma gizmosu korunur.
+  - Kısayollar Blender'daki gibidir.
+- **Sürüm rutini (her değişiklikten sonra):**
+  1. `craftcad/blender_manifest.toml` sürümünü artır.
+  2. `DEGISIKLIKLER.md`'ye (gerekirse `TASARIM.md`'ye de) yaz.
+  3. Testleri çalıştır: `devkit/run_tests.py`, Blender'ın Python'u ile, `-I` ve `PYTHONUTF8=1`.
+  4. Zip'i üret: `devkit/tools/build_zip.py`.
+  5. Zip'i kur: Blender'da Edit → Preferences → Add-ons → Install from Disk; ya da MCP ile
+     `bpy.ops.extensions.package_install_files(repo="user_default", enable_on_install=True, overwrite=True)`.
+  6. Commit at ve `main`'e push et.
+  7. Kullanıcı deneyene kadar dur.
+- **Arayüz testi:**
+  - Ayrı bir Blender açılır: `blender --factory-startup --enable-event-simulate --python test.py`.
+  - Test betiğinde `craftcad.register()` çağrılır ve olaylar `bpy.app.timers` adımlarıyla gönderilir.
+  - Açılış ekranını kapatan ESC kendi adımında gönderilir.
+  - Kullanıcının masaüstünün ekran görüntüsü alınmaz.
+  - Canlı Blender'da çalışma alanı silinmez.
+
+## 0.3.9: Figma şeridi birebir
+
+- **Kaynak dosyalar:**
+  - Kullanıcının Figma dışa aktarımı `craftcad/ui/figma/` klasöründedir: SVG'ler ve IBM Plex
+    Sans Medium/Bold.
+  - Draw sekmesi `main-preview.svg`'deki konumlarla çizilir.
+  - 0.3.8'deki elle çizilmiş şerit reddedildi; git etiketi `serit-taslak-1`'de saklı.
+- **Modüller:**
+  - `ui/svgr.py`: SVG rasterleyici. Belge sırasını korur, sıfır-olmayan dolanım kuralını
+    kullanır, kenarları yumuşatır.
+  - `ui/ttf.py`: TTF dış hatları ve GPOS kerning (Figma'yla aynı aralıklar).
+  - `ui/barart.py`: Figma tasarımını yükler, düğme durumlarını kurar, GPU dokularını önbelleğe alır.
+  - `ui/bar.py`: düğmeler, yerleşim, açılır menü, ipucu ve olaylar.
+- **Denetim:** `devkit/tools/bar_preview.py` şeridi pencere açmadan çizer ve Figma'yla
+  piksel farkını ölçer.
+- **Tasarımda bilinçli değişiklikler:**
+  - İkinci Divide → Project.
+  - İkinci Equal → Smooth (G2).
+  - Radius → Dimens.
+  - İkinci Midpoint → Junction.
+  - Yeni hap: On plane. Finish ve Dismis 73 px sağa kaydı.
+- **Yeni ikonlar:**
+  - 36 yeni ikon `ui/figma/claude/` klasöründe; üreteci `devkit/tools/make_icons.py`.
+  - Kullanıcı Figma'da yeniden çizdiği ikonu aynı adla `ui/figma/` klasörüne koyar; o
+    öncelikli kullanılır.
+  - Yeni her düğmede: önce Claude temsili bir ikon çizer, uymazsa kullanıcı Figma'da çizip gönderir.
+- **Etiketler:** Düğme etiketleri İngilizce (tasarımdaki gibi), ipuçları Türkçe.
+- **Taslak açma:** Bir araca basınca seçili taslak açılır; seçili taslak yoksa yeni 3B taslak
+  açılır. Circle ve Arc ise henüz XY'de 2B taslak açar.
+
+## Bekleyenler
+
+1. **Kullanıcının 0.3.9 şerit testi:** geri bildirim bekleniyor.
+2. **2B/3B birleşmesi:** önerildi, **onay bekliyor**.
+   - Kullanıcı taslak başlangıcında 2B/3B ayrımı istemiyor; bütün çizimler zaten 3B'ye gidiyor.
+   - Kodda: `ui/edit.py` içinde `ONLY_2D = {CIRCLE, ARC, HV}` ve `ONLY_3D = {AXIS, ONPLANE}`;
+     taslağın `sk.dim` değeri 2 ya da 3.
+   - Önerilen yol (SolidWorks'teki 3B taslak düzlemi gibi):
+     - Circle ve Arc, ileride de Rect/Polygon/Slot/Text/Offset/Trim, 3B taslakta o anki
+       çalışma düzlemine bağlı saklanır: düzlemin merkezi ve normali ile düzlem içi koordinatlar.
+     - Böylece eğriler çözücüye bırakılmadan, yapısı gereği düzlemsel ve kesin kalır.
+     - Eski 2B taslaklar açılmaya devam eder.
+   - Risk: düzlemsellik yalnız çözücüye bırakılırsa kesinlik "yapısı gereği" olmaktan çıkar.
+3. **Henüz olmayan özellikler:** şeritte kullanılamaz (soluk) duranlar.
+   - Draw sekmesi: Recta., Polyg., Slot, Point, Text, Mirror, Divide, Trim, Fillet, Offset,
+     desenler, Copy, Visible., Coinciden., Concentr., Collinear; 3 noktalı ve teğet yay; 3 noktalı daire.
+   - Solid sekmesinin tamamı (0.4.0 ve sonrası).
