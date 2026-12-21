@@ -245,7 +245,8 @@ def other_tabs():
     surface = [
         ("Create", "big", [
             Item("surf_pick", "Edges", "surf_edges", ("op", "craftcad.surface_pick"),
-                 "Kenar eğrilerine tıklayarak yüzey kurar (Coons / Gordon)", enabled=_no_edit,
+                 "Kenar eğrilerine tıklayarak yüzey kurar (Coons / Gordon). Tık: parça, "
+                 "Alt+tık: G1 / G2 ile bağlı bütün zincir", enabled=_no_edit,
                  title="Kenarlardan yüzey"),
             Item("surf_net", "Netw.", "network", ("op", "craftcad.surface_network"),
                  "Seçili taslaklardaki eğri ağından yüzey kurar", enabled=_no_edit, title="Ağdan yüzey"),

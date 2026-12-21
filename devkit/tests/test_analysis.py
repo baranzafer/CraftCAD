@@ -142,3 +142,36 @@ def test_colormap():
     cols, lim = analysis.colormap([-2.0, 0.0, 2.0], limit=2.0)
     assert np.allclose(cols[1], [1, 1, 1, 1])
     assert cols[0][2] > cols[0][0] and cols[2][0] > cols[2][2]
+
+
+def test_partial_chain_cut_at_patch_boundary():
+    """0.3.16: G1 zincirin bir parçası, başka bir ağ eğrisinin düğümünde kesiliyorsa tek başına
+    yama kenarı olur (Edges aracında düz tık tek parçayı seçer)."""
+    s = Sketch(dim=3)
+    P = {}
+
+    def pt(q):
+        if q not in P:
+            P[q] = s.add_point(*q)
+        return P[q]
+
+    def fit(*qs):
+        return s.add_spline([pt(q) for q in qs], "fitspline")
+
+    t1 = fit((0, 60, 0), (50, 62, 6), (100, 60, 0))             # üst kenar: iki G1 parça
+    t2 = fit((100, 60, 0), (150, 58, -6), (200, 60, 0))
+    assert solver.set_junction(s, t1, t2, 1).ok
+    b1 = fit((0, 0, 0), (50, 0, 5), (100, 0, 0))
+    b2 = fit((100, 0, 0), (150, 0, -5), (200, 0, 0))
+    left = fit((0, 0, 0), (0, 30, 4), (0, 60, 0))
+    cut = fit((100, 0, 0), (100, 30, 2), (100, 60, 0))
+    right = fit((200, 0, 0), (200, 30, 4), (200, 60, 0))
+    s.finished = True
+    srcs = [("T", s, I4)]
+    for es in ((t1, b1, left, cut), (t2, b2, right, cut)):
+        net, issues = network.check(srcs, only={("T", e) for e in es})
+        assert net is not None, [i.message for i in issues]
+        assert surface.gordon(net).ok
+    # kesik seçilmeden zincir parçası tek başına kenar olamaz
+    net, issues = network.check(srcs, only={("T", e) for e in (t1, b1, left)})
+    assert net is None

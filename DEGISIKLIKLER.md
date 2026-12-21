@@ -1,5 +1,17 @@
 # Değişiklikler
 
+## 0.3.16 — Kenarlardan yüzey: tık tek parçayı seçer
+
+- **Surface › Edges** (eğri seçerek yüzey) aracında:
+  - **Tık** yalnızca tıklanan eğri parçasını seçer ya da bırakır.
+  - **Alt+tık** G1 / G2 ile bağlı bütün zinciri seçer ya da bırakır (Blender'daki döngü seçimi gibi).
+    Önceden düz tık her zaman bütün zinciri seçiyordu.
+- Böylece teğet bağlı bir eğri, yamaların sınırında (başka bir ağ eğrisinin düğümünde) bölünüp
+  her parçası ayrı bir yamanın kenarı olabiliyor. Örnek: kenarı 7 olan bir döngü, üç kesikle dört
+  4 kenarlı yamaya bölünür.
+- Ağ kuralı değişmedi: zincirin bir parçası ancak o düğümde seçili başka bir ağ eğrisi varsa tek
+  başına kenar olabilir; yoksa N14 hatası verilir.
+
 ## 0.3.15 — Kullanıcının ayarları varsayılan tema oldu
 
 - Kullanıcının gönderdiği tema (`craftcad_tema.json`) artık eklentinin **varsayılan teması**:

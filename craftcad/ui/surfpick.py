@@ -1,6 +1,8 @@
 """Eğri seçerek yüzey: bitmiş taslakların eğrilerine tıklayarak ağ kurulur.
 
-Tık bir ağ eğrisini (G1 / G2 ile bağlı bütün parçalarıyla) seçer ya da bırakır. Her seçimde ağ
+Tık tıklanan eğri parçasını seçer ya da bırakır; Alt+tık (Blender'ın döngü seçimi gibi) G1 / G2
+ile bağlı bütün zinciri seçer ya da bırakır. Zincirin bir parçası, yamanın sınırında (başka bir
+seçili ağ eğrisinin düğümünde) kesiliyorsa tek başına kenar olabilir. Her seçimde ağ
 denetlenir; durum ekranın altında yazar, hata yerleri kırmızı gösterilir. Enter yüzeyi kurar.
 Aynı eğri birden çok yamanın ağında kullanılabilir: komşu yamalar ortak kenarı böyle paylaşır.
 
@@ -101,7 +103,7 @@ class CRAFTCAD_OT_surface_pick(bpy.types.Operator):
                 else {"RUNNING_MODAL"}
         if event.type == "LEFTMOUSE":
             if self.hover is not None:
-                self.toggle(self.hover)
+                self.toggle(self.hover, chain=event.alt)
             return {"RUNNING_MODAL"}
         if event.type == "TAB" and self.scen:
             self.si = (self.si + (-1 if event.shift else 1)) % len(self.scen)
@@ -161,9 +163,13 @@ class CRAFTCAD_OT_surface_pick(bpy.types.Operator):
                 best, bd = key, dist
         return best
 
-    def toggle(self, key):
+    def toggle(self, key, chain=False):
+        """Tık: yalnızca bu parça; Alt+tık (chain): G1 / G2 ile bağlı bütün zincir."""
         name, eid = key
-        chain = {(name, e) for e in network.chain_keys(self.sketches[name], eid)}
+        if chain:
+            chain = {(name, e) for e in network.chain_keys(self.sketches[name], eid)}
+        else:
+            chain = {key}
         if key in self.sel:
             self.sel -= chain
         else:
@@ -247,9 +253,10 @@ class CRAFTCAD_OT_surface_pick(bpy.types.Operator):
             s = self.scen[self.si]
             head = f"Senaryo {self.si + 1}/{len(self.scen)}: {s.title}"
             rows += [(t, draw.GHOST) for t in draw.wrap(head + " — " + s.detail, 13, width)]
-            keys = "Tab: sonraki senaryo · Enter: uygula · Tık: eğri seç / bırak · Esc: çık"
+            keys = ("Tab: sonraki senaryo · Enter: uygula · Tık: parça seç / bırak · "
+                    "Alt+tık: zincir · Esc: çık")
         else:
-            keys = "Tık: eğri seç / bırak · Enter: yüzeyi kur · Esc: çık"
+            keys = "Tık: parça seç / bırak · Alt+tık: bütün zincir · Enter: yüzeyi kur · Esc: çık"
         y = 48
         draw.text(80, y, keys, draw.LABEL, 12)
         for s, col in reversed(rows):

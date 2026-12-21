@@ -6,7 +6,7 @@ Bu dosya, Claude ile yürütülen geliştirme sohbetinin devir notudur. Başka b
 > `baranzafer/CraftCAD` deposundaki `DEVAM.md`, `DEGISIKLIKLER.md` ve `TASARIM.md`'yi oku ve
 > kaldığımız yerden devam et.
 
-Son durum: **0.3.15** (2026-12-21): varsayılan tema kullanıcının ayarları; şerit teması, sağ tık "Tema panelinde bul" (+ tek ikon SVG), CR düğmesi Blender üst çubuğunda. 0.3.9: commit `882e91e`.
+Son durum: **0.3.16** (2026-12-21): Edges aracında tık tek parça, Alt+tık bütün zincir (kullanıcı tamponu dört yamaya bölüyor). 0.3.15: varsayılan tema kullanıcının ayarları; şerit teması, sağ tık "Tema panelinde bul", CR düğmesi üst çubukta. 0.3.9: commit `882e91e`.
 
 ## Çalışma kuralları (kullanıcının kalıcı istekleri)
 
@@ -104,6 +104,7 @@ Son durum: **0.3.15** (2026-12-21): varsayılan tema kullanıcının ayarları; 
 
 ## Bekleyenler
 
+0. **Kullanıcının 0.3.16 testi:** tampon (tipo) taslağı: 7 kenarlı döngü üç kesikle (n34→n4, n4→n7, n34→n21) dört Coons yamasına bölündü; çekirdekte dördü de kuruluyor. Edges aracında tek parça seçimiyle yamaları kurması ve ardından Uyum ile G1 bekleniyor.
 1. **Kullanıcının 0.3.15 testi:** üst bant yüksekliği, sağ tıkla tek ikon, üst çubuktaki CR düğmesi (`TOPBAR_HT_upper_bar`'a eklenir, logo PNG'si `bpy.utils.previews` ile), sağ tık menüsü, İngilizce adlar. Kullanıcı tasarımı oturtmadan başka
    işe geçmek istemiyor.
 2. **2B/3B birleşmesi:** önerildi, **onay bekliyor**.
