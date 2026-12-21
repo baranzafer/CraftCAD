@@ -195,3 +195,47 @@ def test_foreground_overrides():
         assert art.bbox(sh2[-1:])[2] - art.bbox(sh2[-1:])[0] < art.bbox(sh0[-1:])[2] - art.bbox(sh0[-1:])[0]
     finally:
         _fresh(T)
+
+
+# ---------------------------------------------------------------------------- "Tema panelinde bul"
+def test_context_targets():
+    bar, T = _bar()
+    _fresh(T)
+    art = bar.art
+    art_tex, art_blit = art._texture, art.blit
+    art._texture, art.blit = (lambda img: None), (lambda *a: None)
+    try:
+        class R:
+            width = 4000
+
+            def as_pointer(self):
+                return 7
+        bar.sync()
+        bar.STATE["tab"] = "DRAW"
+        lay = bar.Layout()
+        H = 147
+        bar._draw_ribbon(lay, R(), 1.0, -8, H + 8)          # ox = 0, oy = H: (u, v) = (x, H - y)
+        bar.LAYOUTS[7] = lay
+
+        def at(u, v):
+            return bar.context_targets(R(), u + 0.01, H - v - 0.01)
+        line = lay.slots["LINE"]
+        t, bid = at(line.x + 19, line.y + 25)                 # ikonun üstü
+        assert bid == "LINE" and t[:3] == ["button", "icon:big", "label:big"], t
+        t, _ = at(line.x + 19, line.y + 55)                   # yazının üstü
+        assert t[:3] == ["button", "label:big", "icon:big"], t
+        assert "shape:big" in t and "colors" in t and "gaps:big" in t
+        tan = lay.slots["TANGENT"]
+        assert at(tan.x + 5, tan.y + 9)[0][1] == "icon:pill"
+        assert at(tan.x + 40, tan.y + 9)[0][1] == "label:pill"
+        assert at(250, 18)[0][0] == "tabs"                    # Surface sekmesi
+        assert at(40, 18)[0][0] == "logo"
+        sep = bar.tab_layout("DRAW").seps[1]
+        assert at(sep + 0.5, 80)[0][0] == "seps"
+        assert at(sep + 30, 123)[0][0] == "titles"
+        for ts, _ in [at(line.x + 19, line.y + 25), at(250, 18), at(40, 18), at(sep + 0.5, 80)]:
+            assert all(x in T.FOCUS for x in ts), ts
+        assert bar.context_targets(R(), 3000, 10) == ([], None)   # şeridin dışı
+    finally:
+        art._texture, art.blit = art_tex, art_blit
+        bar.LAYOUTS.clear()

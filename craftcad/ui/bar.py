@@ -25,13 +25,12 @@ from . import theme as T
 
 OPEN = [True]
 STATE = {"tab": "DRAW", "hover": None, "hover_t": 0.0, "flyout": None, "variant": {},
-         "theme_edit": False, "theme_sel": None}
+         "theme_edit": False, "theme_sel": None, "mark_sel": False}
 ON_THEME_SELECT = []    # tema düzenlerken düğme seçilince çağrılır (N paneli değerleri yükler)
 LAYOUTS = {}        # bölge işaretçisi -> Layout (son çizilen)
 SOON = "Henüz yok: sıradaki sürümlerde gelecek"
 SOLID_SOON = "Henüz yok: katı modelleme 0.4.0 ve sonrasında"
 EDIT_ONLY = "Bir taslağı düzenlerken kullanılır"
-FITS = (1.0, 0.9, 0.8, 0.7, 0.6)            # şerit sığmazsa küçültme adımları
 WARN = art.svgr.color("#F2C46D")
 
 
@@ -572,9 +571,12 @@ def _draw():
     LAYOUTS[region.as_pointer()] = lay
     gpu.state.blend_set("ALPHA_PREMULT")
     try:
-        _draw_toggle(lay, region, ui, right, top)
         if OPEN[0]:
             _draw_ribbon(lay, region, ui, left, top)
+        _draw_toggle(lay, region, ui, right, top)       # şerit sığmazsa altında kalmasın: en üstte
+        if OPEN[0]:
+            _draw_flyout(lay, region, lay.s)
+            _draw_tooltip(lay, region, lay.s)
         tx0, ty0, tx1, ty1 = lay.toggle
         if _hovered(region, "toggle", None):
             _tip(tx1 - 230 * ui, ty0 - 6 * ui, ui, ["CraftCAD şeridi", "Şeridi açar / kapatır"], None)
@@ -611,9 +613,7 @@ def _draw_ribbon(lay, region, ui, left, top):
     tab = STATE["tab"]
     tl = tab_layout(tab)
     W, H = ribbon_width(), T.get("panel_h")
-    avail = lay.toggle[0] - 10 * ui - (left + 8 * ui)
-    f = next((f for f in FITS if W * ui * f <= avail), FITS[-1])
-    s = ui * f
+    s = ui              # görünüm daralınca küçülmez (N paneli açılınca boy değişmesin); sığmayan kısım kırpılır
     ox, oy = round(left + 8 * ui), round(top - 8 * ui)
     lay.s, lay.ox, lay.oy = s, ox, oy
 
@@ -639,10 +639,8 @@ def _draw_ribbon(lay, region, ui, left, top):
     _draw_tabs(lay, region, s)
     for sl in tl.slots:
         _button(lay, region, sl, s)
-    if STATE["theme_edit"]:
+    if STATE["theme_edit"] or (STATE["mark_sel"] and STATE["theme_sel"]):
         _draw_theme_marks(lay, tl, s)
-    _draw_flyout(lay, region, s)
-    _draw_tooltip(lay, region, s)
 
 
 def tab_centers():
@@ -758,6 +756,8 @@ def _draw_theme_marks(lay, tl, s):
         if sl.item.id in THEME_ITEMS:
             continue
         on = sl.item.id == sel
+        if not on and not STATE["theme_edit"]:       # yalnız "Tema panelinde bul" işareti
+            continue
         w, h = sl.w + 4, sl.h + 4
         art.blit(art.sprite(("tsel", on, w, h), lambda on=on, w=w, h=h: [
             art.ring(0.75, 0.75, w - 1.5, h - 1.5, 7.25, SEL_COL, 1.0 if on else 0.25, 1.5)],
@@ -887,6 +887,50 @@ def contains(area, mx, my):
         if r.type == "WINDOW" and r.x <= mx < r.x + r.width and r.y <= my < r.y + r.height:
             return hit(r, mx - r.x, my - r.y) is not None
     return False
+
+
+def context_targets(region, x, y):
+    """Sağ tıklanan yerin tema hedefleri (en yakını önce) ve varsa düğme kimliği.
+
+    Düğmede: o düğme, ikon / yazı (imlecin üstünde olduğu önce), türün ölçüsü, renkler, aralıklar.
+    Sekmede, logoda, ayraçta, başlıkta, açılır menüde ve boş alanda o yerin ayarları.
+    """
+    lay = LAYOUTS.get(region.as_pointer())
+    h = lay.at(x, y) if lay else None
+    if h is None:
+        return [], None
+    kind, payload = h
+    s = lay.s or 1.0
+    u, v = (x - lay.ox) / s, (lay.oy - y) / s          # şerit birimi (sol üstten, y aşağı)
+    if kind in ("item", "arrow") and payload in lay.slots:
+        sl = lay.slots[payload]
+        k = sl.kind
+        ru, rv = u - sl.x, v - sl.y
+        g = art.geom(k)
+        if k == "pill":
+            on_label = ru > g["label"]["left"] - 4
+        else:
+            on_label = rv > (g["icon"][1] + g["label"]["bottom"]) / 2 + 2
+        parts = [f"label:{k}", f"icon:{k}"] if on_label else [f"icon:{k}", f"label:{k}"]
+        return ["button"] + parts + [f"shape:{k}", "colors", f"gaps:{k}"], payload
+    if kind == "tab":
+        return ["tabs", "tab_bg", "header"], None
+    if kind == "fly" or (lay.flyout and lay.flyout[0] <= x < lay.flyout[2] and lay.flyout[1] <= y < lay.flyout[3]):
+        return ["menu"], None
+    if kind == "toggle":
+        return ["shape:small", "icon:small", "colors"], None
+    tl = tab_layout(STATE["tab"])
+    if v < T.get("header_y"):
+        lb = art.bbox(logo_shapes())
+        if lb and lb[0] - 4 <= u <= lb[2] + 4:
+            return ["logo", "header", "panel"], None
+        return ["tabs", "tab_bg", "header", "panel"], None
+    st, sh = T.get("sep_top"), T.get("sep_h")
+    if st <= v <= st + sh and any(abs(u - sx) < 6 for sx in tl.seps):
+        return ["seps", "gaps", "panel"], None
+    if v > T.get("title_base") - T.get("title_size") * 1.4:
+        return ["titles", "seps", "panel"], None
+    return ["gaps", "panel", "seps", "titles"], None
 
 
 def set_hover(region, h):
@@ -1057,6 +1101,18 @@ class CRAFTCAD_GGT_bar(bpy.types.GizmoGroup):
 
     def setup(self, context):
         self.gizmos.new(CRAFTCAD_GT_bar.bl_idname)
+
+    @classmethod
+    def setup_keymap(cls, keyconfig):
+        """Blender'ın "Generic Gizmo" tuşları (sol tık) + şeritte sağ tık: "Tema panelinde bul"."""
+        name = "CraftCAD Şerit"
+        km = keyconfig.keymaps.find(name, space_type="EMPTY", region_type="WINDOW")
+        if km is None:
+            km = keyconfig.keymaps.new(name, space_type="EMPTY", region_type="WINDOW")
+        if not km.keymap_items:
+            km.keymap_items.new("gizmogroup.gizmo_tweak", "LEFTMOUSE", "PRESS", any=True)
+            km.keymap_items.new("craftcad.bar_context", "RIGHTMOUSE", "PRESS")
+        return km
 
 
 classes = (CRAFTCAD_GT_bar, CRAFTCAD_GGT_bar)

@@ -158,6 +158,42 @@ BUTTON_PARAMS = [
 BUTTON_BY_KEY = {p.key: p for p in BUTTON_PARAMS}
 
 
+# ---------------------------------------------------------------------------- "Tema panelinde bul"
+# Şeritte sağ tıklanan yerin ayarları: hedef kimliği -> (başlık, anahtarlar). "button" özeldir:
+# tıklanan düğmenin kendi ince ayarları (BUTTON_PARAMS) ve ikonu.
+def _focus_sets():
+    f = {
+        "button": ("Bu düğme", []),
+        "colors": ("Düğme renkleri", ["c_btn", "c_btn_hover", "c_btn_select", "c_btn_off", "c_ring",
+                                      "c_frame", "c_tri", "dim_alpha"]),
+        "tabs": ("Sekme yazıları", ["tab_size", "tab_bold", "tab_gap", "tab_dx", "tab_dy", "c_text"]),
+        "tab_bg": ("Sekme zemini", ["tab_bg_w", "tab_bg_h", "tab_bg_r", "c_tab_sel", "c_tab_hover"]),
+        "header": ("Sekme çizgisi", ["header_y", "header_line", "c_header"]),
+        "titles": ("Grup başlıkları", ["title_size", "title_base", "c_text"]),
+        "seps": ("Ayraçlar", ["sep_w", "sep_top", "sep_h", "group_gap", "c_sep"]),
+        "panel": ("Şerit zemini ve bordürü", ["panel_h", "panel_r", "panel_border", "right_pad",
+                                              "c_panel", "c_panel_border"]),
+        "logo": ("Logo", ["logo_scale", "logo_dx", "logo_dy"]),
+        "gaps": ("Boşluklar", ["pad_left", "group_gap", "big_gap", "small_gap", "pill_gap",
+                               "small_row_gap", "pill_row_gap", "content_top", "pill_top", "figma_exact"]),
+        "menu": ("Açılır menü", ["menu_size", "menu_row", "menu_icon_x", "menu_label_x", "menu_r",
+                                 "c_menu", "c_menu_border"]),
+        "tip": ("İpucu", ["tip_title_size", "tip_size", "menu_r", "c_menu", "c_menu_border"]),
+    }
+    for k, kn in (("big", "Büyük"), ("small", "Küçük"), ("pill", "Hap")):
+        f[f"shape:{k}"] = (f"{kn} düğmeler: ölçü, köşe, bordür", [f"{k}_w", f"{k}_h", f"{k}_r", f"{k}_border"])
+        f[f"label:{k}"] = (f"{kn} düğmeler: yazı", [f"{k}_label_size", f"{k}_label_dx", f"{k}_label_dy",
+                                                     "c_text_big" if k == "big" else "c_text"])
+        f[f"icon:{k}"] = (f"{kn} düğmeler: ikon", [f"{k}_icon_scale", f"{k}_icon_dx", f"{k}_icon_dy",
+                                                    f"{k}_icon_weight", "c_icon"])
+        gaps = [f"{k}_gap"] + {"big": [], "small": ["small_row_gap"], "pill": ["pill_row_gap", "pill_top"]}[k]
+        f[f"gaps:{k}"] = (f"{kn} düğmelerin aralıkları", gaps + ["pad_left", "group_gap", "content_top", "figma_exact"])
+    return f
+
+
+FOCUS = _focus_sets()
+
+
 # ---------------------------------------------------------------------------- durum
 class Theme:
     def __init__(self):
@@ -200,6 +236,11 @@ class Theme:
     def reset_btn(self, bid):
         if self.buttons.pop(bid, None) is not None:
             self.rev += 1
+
+    def reset_keys(self, keys):
+        for k in keys:
+            self.values.pop(k, None)
+        self.rev += 1
 
     def reset(self, group=None):
         if group is None:

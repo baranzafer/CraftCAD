@@ -6,7 +6,7 @@ Bu dosya, Claude ile yürütülen geliştirme sohbetinin devir notudur. Başka b
 > `baranzafer/CraftCAD` deposundaki `DEVAM.md`, `DEGISIKLIKLER.md` ve `TASARIM.md`'yi oku ve
 > kaldığımız yerden devam et.
 
-Son durum: **0.3.10** (2026-12-21): şerit teması. 0.3.9: commit `882e91e`.
+Son durum: **0.3.11** (2026-12-21): şerit teması + sağ tık "Tema panelinde bul". 0.3.9: commit `882e91e`.
 
 ## Çalışma kuralları (kullanıcının kalıcı istekleri)
 
@@ -83,12 +83,20 @@ Son durum: **0.3.10** (2026-12-21): şerit teması. 0.3.9: commit `882e91e`.
 - **Bulutta önizleme:**
   - `python -I devkit/tools/bar_preview.py -- klasör [ölçek] [tema.json]`, Blender'sız (`devkit/tools/fakebpy.py`).
   - Kullanıcı tema dosyasını Export ile gönderirse aynısı burada çizilebilir.
-- **Blender'da denenmedi** (bulutta Blender yok): N paneli, dosya seçiciler ve tıkla-seç kullanıcının testini bekliyor.
+- Kullanıcı 0.3.10 editörünü denedi: "gayet güzel çalışıyor". İki istek → 0.3.11:
+  - Şerit görünüm daralınca küçülmesin (eski `FITS` kaldırıldı).
+  - Sağ tık → "Tema panelinde bul". Hedefler `theme.FOCUS`, yer → hedef eşlemesi
+    `bar.context_targets`, odak paneli `themeui.CRAFTCAD_PT_theme_focus`.
+  - Sağ tık, gizmo grubunun kendi tuş haritasıyla alınır (`setup_keymap`: "Generic Gizmo"nun sol
+    tıkı + sağ tık). Kullanıcı bulduğu ayarı aramak için çok uğraşıyordu; yeni tema ayarı
+    eklenince `FOCUS`'a da eklenmeli.
+- **0.3.11 Blender'da denenmedi:** sağ tık menüsü, N panelinin CraftCAD sekmesine kendiliğinden
+  geçmesi (`active_panel_category` yazılamıyorsa geçmez).
 
 ## Bekleyenler
 
-1. **Kullanıcının 0.3.10 tema testi:** geri bildirim bekleniyor (0.3.9 şeridi "tam değil" bulundu;
-   kullanıcı ince ayarı temayla kendisi yapacak).
+1. **Kullanıcının 0.3.11 testi:** sağ tık menüsü ve sabit boy. Kullanıcı tasarımı oturtmadan başka
+   işe geçmek istemiyor.
 2. **2B/3B birleşmesi:** önerildi, **onay bekliyor**.
    - Kullanıcı taslak başlangıcında 2B/3B ayrımı istemiyor; bütün çizimler zaten 3B'ye gidiyor.
    - Kodda: `ui/edit.py` içinde `ONLY_2D = {CIRCLE, ARC, HV}` ve `ONLY_3D = {AXIS, ONPLANE}`;

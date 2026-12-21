@@ -1,5 +1,20 @@
 # Değişiklikler
 
+## 0.3.11 — "Tema panelinde bul" (sağ tık) ve sabit şerit boyu
+
+- **Şeritte sağ tık → "Tema panelinde bul":** şeridin neresine sağ tıklanırsa orayı değiştiren
+  ayarlar listelenir; seçilen bölüm N panelinin (CraftCAD sekmesi) en üstünde **tek başına** açılır.
+  Tema panelinin geri kalanı o sırada gizlenir; ✕ ya da "Bütün Tema Ayarları" ile geri gelir.
+  - Düğmede: *Bu düğme* (yalnız o düğme: yazı, konum, ikon, SVG), *ikon* / *yazı* (imlecin
+    üstünde olduğu önce gelir), *ölçü, köşe, bordür*, *düğme renkleri*, *aralıklar*. Seçilen düğme
+    şeritte turuncu çerçeveyle işaretlenir.
+  - Sekmelerde sekme yazıları / zemini / çizgisi; logoda logo; ayraçta ayraçlar; grup başlığında
+    başlıklar; açılır menüde menü; boş alanda boşluklar ve şerit zemini.
+  - Bölümün altında "Bunları sıfırla" yalnız o ayarları Figma değerine döndürür.
+- **Şerit artık görünüm daralınca küçülmüyor** (N paneli açılınca boyu değişmiyordu): her zaman
+  temadaki boyunda çizilir; sığmayan kısmı N panelinin altında kalır. Sağ üstteki aç / kapa
+  düğmesi her zaman şeridin üstünde.
+
 ## 0.3.10 — Şerit teması: tasarımı Blender'ın içinden ayarlama
 
 Şeridin görünüşü artık Blender'dan ayarlanabiliyor. Bütün değerlerin varsayılanı Figma

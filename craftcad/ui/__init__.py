@@ -195,6 +195,7 @@ class CRAFTCAD_PT_help(bpy.types.Panel):
 
 
 classes = (
+    themeui.CRAFTCAD_PT_theme_focus,        # önce kaydedilir: N panelinde en üstte durur
     CRAFTCAD_OT_new_sketch,
     CRAFTCAD_OT_constraint_delete,
     CRAFTCAD_OT_finish,
