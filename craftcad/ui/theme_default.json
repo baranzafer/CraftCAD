@@ -1,0 +1,44 @@
+{
+ "craftcad_theme": 1,
+ "values": {
+  "big_icon_dy": -7.0,
+  "big_icon_scale": 0.9,
+  "big_label_dy": -4.75,
+  "big_label_size": 12.0,
+  "big_w": 33.0,
+  "content_top": 42.5,
+  "group_gap": 16.0,
+  "menu_row": 24.5,
+  "pad_left": 15.5,
+  "panel_h": 138.5,
+  "pill_gap": 3.5,
+  "pill_top": 3.75,
+  "right_pad": 10.0,
+  "sep_h": 68.0,
+  "sep_top": 44.0,
+  "small_icon_weight": 0.1,
+  "small_label_size": 11.0,
+  "small_w": 38.5,
+  "tab_bg_h": 24.5,
+  "tab_bg_w": 74.4459,
+  "tab_dx": -20.0,
+  "tab_dy": 1.25,
+  "tab_gap": 79.0,
+  "tab_label_dy": -1.25,
+  "tab_size": 13.0,
+  "title_base": 124.23,
+  "title_size": 11.5
+ },
+ "buttons": {
+  "polygon": {
+   "icon_dy": 2.75,
+   "label_dy": 2.25
+  },
+  "rect": {
+   "icon_dy": -1.0
+  },
+  "spline": {
+   "label_dy": 1.75
+  }
+ }
+}

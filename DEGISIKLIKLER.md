@@ -1,5 +1,20 @@
 # Değişiklikler
 
+## 0.3.15 — Kullanıcının ayarları varsayılan tema oldu
+
+- Kullanıcının gönderdiği tema (`craftcad_tema.json`) artık eklentinin **varsayılan teması**:
+  `craftcad/ui/theme_default.json`. Ne değişti:
+  - büyük düğme 33 px genişliğinde, yazısı 12 px;
+  - küçük düğme 38,5 px, yazısı 11 px;
+  - sekmeler 13 px, aralıkları 79;
+  - boşluklar, ayraçlar, başlıklar ve üç düğmenin (Polyg., Recta., Spline) ince ayarı.
+- **Sıfırlama:**
+  - Hiç tema kaydedilmemişken, "Varsayılana döndür"de ve bölüm sıfırlamada bu değerler gelir.
+  - Yeni "Figma'ya döndür" düğmesi saf Figma ölçülerine döner.
+  - Ayarların Blender'daki sağ tık › "Varsayılana döndür"ü de bu değerlere döner.
+- Figma ölçüleri hesaplamanın temeli olarak kalır (Figma düzeltmeleri onlara göre). Tema
+  dosyaları yine Figma'ya göre fark saklar; eski dosyalar aynı anlamı taşır.
+
 ## 0.3.14 — Üst bant yüksekliği, sağ tıkla tek ikon, CR düğmesi üst çubukta
 
 - **Üst bant yüksekliği:** Şerit › "Üst bant yüksekliği (logo ve sekmeler)". Önceden yalnız sekme

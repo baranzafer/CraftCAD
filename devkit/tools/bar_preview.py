@@ -31,6 +31,7 @@ from svg_png import write_png  # noqa: E402
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 OUT = args[0] if args else "."
 S = float(args[1]) if len(args) > 1 else 1.0
+bar.T.THEME.reset()                     # varsayılan (fabrika) tema
 if len(args) > 2:                       # tema dosyası (Ayarlar › Tema › Export çıktısı)
     import json
     with open(args[2], encoding="utf-8") as _f:
@@ -97,6 +98,7 @@ def main():
         print("yazıldı", t, img.shape)
     # Figma ile karşılaştırma (Draw): tasarımdaki gibi hepsi normal, Line seçili, Circle üstünde
     # Figma'yla karşılaştırırken Finish / Dismis Figma'daki yerinde, başlıklar Figma'daki (Türkçe) yazıyla
+    bar.T.THEME.reset(figma=True)
     bar.T.THEME.set("finish_left", False)
     bar.DRAW_TITLES.clear()
     bar.sync()

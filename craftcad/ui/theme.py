@@ -245,23 +245,36 @@ class Theme:
             self.buttons.pop(bid, None)
         self.rev += 1
 
-    def reset_btn(self, bid):
-        if self.buttons.pop(bid, None) is not None:
-            self.rev += 1
-
-    def reset_keys(self, keys):
-        for k in keys:
-            self.values.pop(k, None)
-        self.rev += 1
-
-    def reset(self, group=None):
-        if group is None:
-            self.values.clear()
-            self.buttons.clear()
+    # sıfırlama: varsayılan = fabrika teması (theme_default.json); figma=True: saf Figma ölçüleri
+    def reset_btn(self, bid, figma=False):
+        f = {} if figma else factory()[1].get(bid, {})
+        if f:
+            self.buttons[bid] = dict(f)
         else:
-            for k in [k for k in self.values if BY_KEY[k].group == group]:
-                del self.values[k]
+            self.buttons.pop(bid, None)
         self.rev += 1
+
+    def reset_keys(self, keys, figma=False):
+        fv = {} if figma else factory()[0]
+        for k in keys:
+            if k in fv:
+                self.values[k] = fv[k]
+            else:
+                self.values.pop(k, None)
+        self.rev += 1
+
+    def reset(self, group=None, figma=False):
+        if group is None:
+            fv, fb = ({}, {}) if figma else factory()
+            self.values = dict(fv)
+            self.buttons = {b: dict(v) for b, v in fb.items()}
+            self.rev += 1
+        else:
+            self.reset_keys([p.key for p in PARAMS if p.group == group], figma)
+
+    def is_factory(self):
+        fv, fb = factory()
+        return self.values == fv and self.buttons == fb
 
     # dosya
     def to_dict(self):
@@ -331,6 +344,30 @@ def rgb(hexstr):
     return tuple(int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4))
 
 
+# ---------------------------------------------------------------------------- fabrika teması
+# Kullanıcının kendi ayarladığı ve varsayılan yaptığı değerler (Figma ölçülerine göre farklar).
+# Figma ölçüleri (P.default) hesaplamanın temeli olarak kalır: Figma düzeltmeleri onlara göre.
+FACTORY_PATH = os.path.join(os.path.dirname(__file__), "theme_default.json")
+_FACTORY = []
+
+
+def factory():
+    """(değerler, düğmeler): fabrika teması; dosya yoksa ya da bozuksa saf Figma."""
+    if not _FACTORY:
+        th = Theme()
+        try:
+            with open(FACTORY_PATH, encoding="utf-8") as f:
+                th.load_dict(json.load(f))
+        except (OSError, ValueError) as e:
+            print("CraftCAD: fabrika teması okunamadı:", e)
+        _FACTORY.append((th.values, th.buttons))
+    return _FACTORY[0]
+
+
+def factory_value(key):
+    return factory()[0].get(key, BY_KEY[key].default)
+
+
 THEME = Theme()
 
 
@@ -397,7 +434,11 @@ def save():
 
 
 def load():
+    """Kullanıcı teması; hiç kaydedilmemişse fabrika teması."""
     p = theme_path()
+    if not (p and os.path.exists(p)):
+        THEME.reset()
+        return
     if p and os.path.exists(p):
         try:
             with open(p, encoding="utf-8") as f:

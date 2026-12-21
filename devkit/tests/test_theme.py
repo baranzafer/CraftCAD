@@ -179,7 +179,7 @@ def test_layout_follows_theme():
         assert abs(sl["divide"].x - mir.x - 56) < 1e-6
         assert abs(sl["delete"].y - base["delete"].y - 2) < 1e-6
         # düzgün ızgara: Figma düzeltmeleri kapalı
-        T.THEME.reset()
+        T.THEME.reset(figma=True)
         T.THEME.set("finish_left", False)
         T.THEME.set("figma_exact", False)
         T.THEME.set("finish_left", False)
@@ -293,3 +293,31 @@ def test_header_band_moves_content():
         assert "header_y" in T.FOCUS["logo"][1] and "header_y" in T.FOCUS["tabs"][1]
     finally:
         _fresh(T)
+
+
+def test_factory_theme():
+    _, T = _bar()
+    fv, fb = T.factory()
+    assert fv["big_w"] == 33.0 and fv["tab_size"] == 13.0 and fb["polygon"]["icon_dy"] == 2.75
+    th = T.Theme()
+    th.reset()                                           # varsayılan = fabrika teması
+    assert th.get("big_w") == 33.0 and th.btn("rect", "icon_dy") == -1.0 and th.is_factory()
+    th.set("big_w", 40)
+    th.reset_keys(["big_w"])
+    assert th.get("big_w") == 33.0
+    th.reset("big", figma=True)                          # bölümü Figma'ya
+    assert th.get("big_w") == 38.0 and th.get("tab_size") == 13.0
+    th.reset_btn("polygon", figma=True)
+    assert th.btn("polygon", "icon_dy") == 0.0
+    th.reset(figma=True)
+    assert th.is_default() and not th.is_factory()
+    old = T.user_dir()
+    with tempfile.TemporaryDirectory() as t:             # hiç kaydedilmemiş kullanıcı: fabrika teması
+        try:
+            T.set_dir(t)
+            T.THEME.reset(figma=True)
+            T.load()
+            assert T.THEME.is_factory()
+        finally:
+            T.set_dir(old)
+            _fresh(T)

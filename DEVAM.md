@@ -6,7 +6,7 @@ Bu dosya, Claude ile yürütülen geliştirme sohbetinin devir notudur. Başka b
 > `baranzafer/CraftCAD` deposundaki `DEVAM.md`, `DEGISIKLIKLER.md` ve `TASARIM.md`'yi oku ve
 > kaldığımız yerden devam et.
 
-Son durum: **0.3.14** (2026-12-21): şerit teması, sağ tık "Tema panelinde bul" (+ tek ikon SVG), CR düğmesi Blender üst çubuğunda. 0.3.9: commit `882e91e`.
+Son durum: **0.3.15** (2026-12-21): varsayılan tema kullanıcının ayarları; şerit teması, sağ tık "Tema panelinde bul" (+ tek ikon SVG), CR düğmesi Blender üst çubuğunda. 0.3.9: commit `882e91e`.
 
 ## Çalışma kuralları (kullanıcının kalıcı istekleri)
 
@@ -96,9 +96,15 @@ Son durum: **0.3.14** (2026-12-21): şerit teması, sağ tık "Tema panelinde bu
 - **0.3.11 Blender'da denenmedi:** sağ tık menüsü, N panelinin CraftCAD sekmesine kendiliğinden
   geçmesi (`active_panel_category` yazılamıyorsa geçmez).
 
+- **Varsayılan tema (0.3.15):**
+  - Kullanıcının ayarladığı değerler `ui/theme_default.json`'da (fabrika teması); sıfırlama ona döner.
+  - `P.default` saf Figma ölçüsüdür ve hesaplamanın temeli olarak kalmalı; varsayılanı
+    değiştirmek için bu JSON düzenlenir.
+  - `bar_preview` varsayılan temayla çizer, Figma karşılaştırmasını saf Figma'yla yapar.
+
 ## Bekleyenler
 
-1. **Kullanıcının 0.3.14 testi:** üst bant yüksekliği, sağ tıkla tek ikon, üst çubuktaki CR düğmesi (`TOPBAR_HT_upper_bar`'a eklenir, logo PNG'si `bpy.utils.previews` ile), sağ tık menüsü, İngilizce adlar. Kullanıcı tasarımı oturtmadan başka
+1. **Kullanıcının 0.3.15 testi:** üst bant yüksekliği, sağ tıkla tek ikon, üst çubuktaki CR düğmesi (`TOPBAR_HT_upper_bar`'a eklenir, logo PNG'si `bpy.utils.previews` ile), sağ tık menüsü, İngilizce adlar. Kullanıcı tasarımı oturtmadan başka
    işe geçmek istemiyor.
 2. **2B/3B birleşmesi:** önerildi, **onay bekliyor**.
    - Kullanıcı taslak başlangıcında 2B/3B ayrımı istemiyor; bütün çizimler zaten 3B'ye gidiyor.

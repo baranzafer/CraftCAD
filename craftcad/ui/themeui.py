@@ -72,16 +72,17 @@ def _prop(p, name_prefix=""):
     scope = "btn" if p.group == "button" else "val"
     upd = _changed(scope, p.key)
     kw = dict(name=p.name, description=p.tip, update=upd)
+    dv = p.default if scope == "btn" else T.factory_value(p.key)   # sağ tık › varsayılana döndür = fabrika teması
     if p.kind == "bool":
-        return bpy.props.BoolProperty(default=p.default, **kw)
+        return bpy.props.BoolProperty(default=dv, **kw)
     if p.kind == "str":
         return bpy.props.StringProperty(default=p.default, **kw)
     if p.kind == "color":
         return bpy.props.FloatVectorProperty(subtype="COLOR_GAMMA", size=3, min=0.0, max=1.0,
-                                             default=T.rgb(p.default), **kw)
+                                             default=T.rgb(dv), **kw)
     if p.kind == "int":
-        return bpy.props.IntProperty(default=p.default, min=int(p.lo), max=int(p.hi), **kw)
-    return bpy.props.FloatProperty(default=p.default, min=p.lo, max=p.hi, step=int(p.step * 100),
+        return bpy.props.IntProperty(default=dv, min=int(p.lo), max=int(p.hi), **kw)
+    return bpy.props.FloatProperty(default=dv, min=p.lo, max=p.hi, step=int(p.step * 100),
                                    precision=2, **kw)
 
 
@@ -256,8 +257,11 @@ class CRAFTCAD_OT_theme_import(bpy.types.Operator, ImportHelper):
 class CRAFTCAD_OT_theme_reset(bpy.types.Operator):
     bl_idname = "craftcad.theme_reset"
     bl_label = "Temayı Sıfırla"
-    bl_description = "Ayarları Figma tasarımındaki değerlere döndürür (içe aktarılan ikonlar kalır)"
+    bl_description = ("Ayarları varsayılan temaya döndürür (içe aktarılan ikonlar kalır). "
+                      "Figma seçiliyse Figma tasarımındaki saf ölçülere")
     bl_options = {"INTERNAL"}
+    figma: bpy.props.BoolProperty(default=False, options={"SKIP_SAVE"},
+                                  description="Varsayılan tema yerine Figma tasarımındaki ölçülere döndür")
     group: bpy.props.StringProperty(default="", description="Boş: hepsi; yoksa yalnız bu bölüm",
                                     options={"SKIP_SAVE"})
     keys: bpy.props.StringProperty(default="", description="Virgülle ayrılmış: yalnız bu ayarlar",
@@ -268,11 +272,11 @@ class CRAFTCAD_OT_theme_reset(bpy.types.Operator):
 
     def execute(self, context):
         if self.keys:
-            T.THEME.reset_keys([k for k in self.keys.split(",") if k in T.BY_KEY])
+            T.THEME.reset_keys([k for k in self.keys.split(",") if k in T.BY_KEY], self.figma)
         elif self.group:
-            T.THEME.reset(self.group)
+            T.THEME.reset(self.group, self.figma)
         else:
-            T.THEME.reset()
+            T.THEME.reset(figma=self.figma)
         load_props(context)
         changed()
         return {"FINISHED"}
@@ -650,14 +654,21 @@ class CRAFTCAD_PT_theme(bpy.types.Panel):
         row = col.row(align=True)
         row.operator("craftcad.theme_export", text="Dışa aktar", icon="EXPORT")
         row.operator("craftcad.theme_import", text="İçe aktar", icon="IMPORT")
-        op = col.operator("craftcad.theme_reset", text="Hepsini sıfırla (Figma)", icon="LOOP_BACK")
+        row = col.row(align=True)
+        op = row.operator("craftcad.theme_reset", text="Varsayılana döndür", icon="LOOP_BACK")
         op.group = ""
         op.keys = ""
+        op = row.operator("craftcad.theme_reset", text="Figma'ya döndür", icon="FILE_REFRESH")
+        op.group = ""
+        op.keys = ""
+        op.figma = True
         pr = props(context)
         if pr is not None:
             self.layout.prop(pr, "show_all_enabled")
-        if T.THEME.is_default() and not T.user_icons():
-            self.layout.label(text="Tema Figma tasarımında (değişiklik yok)", icon="CHECKMARK")
+        if T.THEME.is_factory() and not T.user_icons():
+            self.layout.label(text="Tema varsayılanda (değişiklik yok)", icon="CHECKMARK")
+        elif T.THEME.is_default() and not T.user_icons():
+            self.layout.label(text="Tema saf Figma tasarımında", icon="CHECKMARK")
 
 
 class CRAFTCAD_PT_theme_button(bpy.types.Panel):
