@@ -182,10 +182,27 @@ def stroke_polys(lines, width):
 
 
 class Shape:
-    """Tek bir dolgu: çokgenler (sıfır-olmayan kural), renk, isteğe bağlı kırpma çokgenleri."""
+    """Tek bir dolgu: çokgenler (sıfır-olmayan kural), renk, isteğe bağlı kırpma çokgenleri.
 
-    def __init__(self, polys, rgba, clips=(), owner=None):
+    grow: dolgunun kenarı bu kadar (birim) dışarı (+) ya da içeri (−) kayar; ikon kalınlığı için.
+    """
+
+    def __init__(self, polys, rgba, clips=(), owner=None, grow=0.0, stroke=None):
         self.polys, self.rgba, self.clips, self.owner = polys, rgba, list(clips), owner
+        self.grow = grow
+        self.stroke = stroke        # SVG çizgisinden geldiyse (çizgiler, kalınlık): kalınlık oradan
+
+    def with_(self, rgba=None, clips=None, grow=None):
+        return Shape(self.polys, self.rgba if rgba is None else rgba,
+                     self.clips if clips is None else clips, self.owner,
+                     self.grow if grow is None else grow, self.stroke)
+
+    def fill_polys(self):
+        """Kalınlık farkı uygulanmış çokgenler (çizgi şekillerinde) ya da None (kenar işlemi gerekir)."""
+        if self.stroke is None or not self.grow:
+            return self.polys if not self.grow else None
+        lines, w = self.stroke
+        return stroke_polys(lines, max(0.05, w + 2 * self.grow))
 
     def bbox(self):
         xs = [p[0] for poly in self.polys for p in poly]
@@ -194,7 +211,17 @@ class Shape:
 
     def moved(self, dx, dy):
         mv = lambda ps: [[(a + dx, b + dy) for a, b in poly] for poly in ps]   # noqa: E731
-        return Shape(mv(self.polys), self.rgba, [mv(c) for c in self.clips], self.owner)
+        st = None if self.stroke is None else (
+            [([(a + dx, b + dy) for a, b in pts], c) for pts, c in self.stroke[0]], self.stroke[1])
+        return Shape(mv(self.polys), self.rgba, [mv(c) for c in self.clips], self.owner, self.grow, st)
+
+    def scaled(self, cx, cy, k):
+        """(cx, cy) çevresinde k kat büyütülmüş kopya (kalınlık farkı da ölçeklenir)."""
+        sc = lambda ps: [[(cx + (a - cx) * k, cy + (b - cy) * k) for a, b in poly] for poly in ps]  # noqa: E731
+        st = None if self.stroke is None else (
+            [([(cx + (a - cx) * k, cy + (b - cy) * k) for a, b in pts], c) for pts, c in self.stroke[0]],
+            self.stroke[1] * k)
+        return Shape(sc(self.polys), self.rgba, [sc(c) for c in self.clips], self.owner, self.grow * k, st)
 
 
 # ---------------------------------------------------------------------------- belge
@@ -334,7 +361,8 @@ def load(path):
                 stroke = color(c.get("stroke"), float(c.get("stroke-opacity", 1)))
                 if stroke and lines:
                     sw = float(c.get("stroke-width", 1))
-                    node.items.append(Shape(mv(stroke_polys(lines, sw)), stroke, cl, node))
+                    ml = [([(a + ox, b + oy) for a, b in pts], c) for pts, c in lines]
+                    node.items.append(Shape(stroke_polys(ml, sw), stroke, cl, node, stroke=(ml, sw)))
 
     visit(root, top, 0.0, 0.0, [])
     return top, float(root.get("width")), float(root.get("height"))
@@ -395,6 +423,8 @@ def render(shapes, x0, y0, w_units, h_units, scale, tint=None):
         bb = s.bbox()
         if bb is None:
             continue
+        if s.grow > 0:
+            bb = (bb[0] - s.grow, bb[1] - s.grow, bb[2] + s.grow, bb[3] + s.grow)
         # yalnız şeklin kutusu (piksel) rasterlenir
         px0 = max(0, int(np.floor((bb[0] - x0) * scale)) - 1)
         py0 = max(0, int(np.floor((bb[1] - y0) * scale)) - 1)
@@ -404,7 +434,12 @@ def render(shapes, x0, y0, w_units, h_units, scale, tint=None):
             continue
         ox, oy = x0 + px0 / scale, y0 + py0 / scale
         sw, sh = px1 - px0, py1 - py0
-        a = coverage(s.polys, ox, oy, sw, sh, scale)
+        fp = s.fill_polys()
+        a = coverage(s.polys if fp is None else fp, ox, oy, sw, sh, scale)
+        if fp is None:
+            # kenar boyunca 2|grow| kalınlıkta çizgi: büyütmede eklenir, inceltmede çıkarılır
+            edge = coverage(stroke_polys([(p, True) for p in s.polys], 2 * abs(s.grow)), ox, oy, sw, sh, scale)
+            a = a + edge - a * edge if s.grow > 0 else a * (1.0 - edge)
         for cp in s.clips:
             a = a * coverage(cp, ox, oy, sw, sh, scale)
         r, g, b, al = s.rgba if tint is None else tint(s.rgba)

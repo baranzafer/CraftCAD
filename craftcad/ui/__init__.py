@@ -4,7 +4,7 @@ import bpy
 
 from ..core import constraints as C
 from ..core import rules, solver
-from . import bar, draw, edit, gizmo, refmesh, ribbon, transform, store, surface, surfpick, surfview
+from . import bar, draw, edit, gizmo, refmesh, ribbon, transform, store, surface, surfpick, surfview, themeui
 
 _report_cache = {}      # obje adı -> (rev, rapor)
 
@@ -200,7 +200,7 @@ classes = (
     CRAFTCAD_OT_finish,
     CRAFTCAD_PT_sketch,
     CRAFTCAD_PT_help,
-) + edit.classes + surface.classes + surfpick.classes + ribbon.classes + transform.classes + gizmo.classes + refmesh.classes + bar.classes
+) + edit.classes + surface.classes + surfpick.classes + ribbon.classes + transform.classes + gizmo.classes + refmesh.classes + bar.classes + themeui.classes
 
 
 def register():
@@ -224,12 +224,14 @@ def register():
         default=0, min=0, max=400, soft_max=200, update=surface.res_changed)
     refmesh.register()
     draw.register()
+    themeui.register()
     bar.register()
     ribbon.register()
 
 
 def unregister():
     bar.unregister()
+    themeui.unregister()
     ribbon.unregister()
     refmesh.unregister()
     draw.unregister()

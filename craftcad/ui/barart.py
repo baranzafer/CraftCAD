@@ -13,21 +13,29 @@ Her parça bir kez, o anki ölçekte ve tam piksel kesriyle rasterlenip doku ola
 import math
 import os
 
-import gpu
-from gpu_extras.batch import batch_for_shader
-
 from . import svgr
+from . import theme as T
 
 DIR = os.path.join(os.path.dirname(__file__), "figma")
 FG = svgr.color("#B0C5E3")
 WHITE = svgr.color("white")
 TRI = "#657485"
-DIM_ALPHA = 0.35                # kullanılamaz düğmede ikon ve yazı saydamlığı
+
+
+def dim_alpha():
+    """Kullanılamaz düğmede ikon ve yazı saydamlığı."""
+    return T.get("dim_alpha")
+
+
+def col(key, opacity=1.0):
+    """Tema rengi (r, g, b, a)."""
+    return svgr.color(T.get(key), opacity)
 
 
 # ---------------------------------------------------------------------------- yardımcılar
 def rect(x, y, w, h, r, col, opacity=1.0):
-    return svgr.Shape(svgr.rrect_polys(x, y, w, h, r), svgr.color(col, opacity))
+    rgba = svgr.color(col, opacity) if isinstance(col, str) else col[:3] + (col[3] * opacity,)
+    return svgr.Shape(svgr.rrect_polys(x, y, w, h, r), rgba)
 
 
 def ring(x, y, w, h, r, col, opacity=1.0, width=1.0):
@@ -35,11 +43,27 @@ def ring(x, y, w, h, r, col, opacity=1.0, width=1.0):
     hw = width / 2
     outer = svgr.rrect_polys(x, y, w, h, r, hw)
     inner = [list(reversed(p)) for p in svgr.rrect_polys(x, y, w, h, r, -hw)]
-    return svgr.Shape(outer + inner, svgr.color(col, opacity))
+    rgba = svgr.color(col, opacity) if isinstance(col, str) else col[:3] + (col[3] * opacity,)
+    return svgr.Shape(outer + inner, rgba)
+
+
+def border(w, h, r, bw, col, opacity=1.0):
+    """(0, 0, w, h) kutusunun içine oturan bw kalınlığında çerçeve (bw = 1: Figma'nın içten çizgisi)."""
+    if bw <= 0 or opacity <= 0:
+        return []
+    return [ring(bw / 2, bw / 2, w - bw, h - bw, max(0.0, r - bw / 2), col, opacity, bw)]
 
 
 def moved(shapes, dx, dy):
+    if not dx and not dy:
+        return list(shapes)
     return [s.moved(dx, dy) for s in shapes]
+
+
+def scaled(shapes, cx, cy, k):
+    if k == 1:
+        return list(shapes)
+    return [s.scaled(cx, cy, k) for s in shapes]
 
 
 def bbox(shapes):
@@ -47,11 +71,36 @@ def bbox(shapes):
 
 
 def tinted(shapes, alpha):
-    return [svgr.Shape(s.polys, s.rgba[:3] + (s.rgba[3] * alpha,), s.clips, s.owner) for s in shapes]
+    return [s.with_(rgba=s.rgba[:3] + (s.rgba[3] * alpha,)) for s in shapes]
 
 
 def recolored(shapes, rgba):
-    return [svgr.Shape(s.polys, rgba, s.clips, s.owner) for s in shapes]
+    return [s.with_(rgba=rgba) for s in shapes]
+
+
+def swap_color(shapes, src, dst_hex, default_hex):
+    """Rengi src olan şekilleri tema rengine boya (tema varsayılandaysa dokunma)."""
+    if dst_hex == default_hex:
+        return list(shapes)
+    d = svgr.color(dst_hex)
+    out = []
+    for s in shapes:
+        if all(abs(a - b) < 2e-3 for a, b in zip(s.rgba[:3], src[:3])):
+            s = s.with_(rgba=d[:3] + (s.rgba[3],))
+        out.append(s)
+    return out
+
+
+def text_colors(shapes):
+    """Tasarımdaki yazı renkleri (beyaz / #B0C5E3) -> tema renkleri."""
+    shapes = swap_color(shapes, WHITE, T.get("c_text_big"), "#FFFFFF")
+    return swap_color(shapes, FG, T.get("c_text"), "#B0C5E3")
+
+
+def with_grow(shapes, g):
+    if not g:
+        return list(shapes)
+    return [s.with_(grow=s.grow + g) for s in shapes]
 
 
 # ---------------------------------------------------------------------------- fontlar
@@ -90,14 +139,25 @@ def place(shapes, cx=None, left=None, bottom=None, cy=None):
 _ICONS = {}
 
 
+def icon_path(name):
+    """İkonun SVG dosyası: önce kullanıcının içe aktardığı, sonra figma/, sonra figma/claude/."""
+    for p in (T.user_icon(name), os.path.join(DIR, name + ".svg"), os.path.join(DIR, "claude", name + ".svg")):
+        if p and os.path.exists(p):
+            return p
+    return None
+
+
 def icon(name):
-    """İkon şekilleri, sol üst (0, 0); (şekiller, genişlik, yükseklik). figma/ önce aranır."""
+    """İkon şekilleri, sol üst (0, 0); (şekiller, genişlik, yükseklik)."""
     if name not in _ICONS:
-        for p in (os.path.join(DIR, name + ".svg"), os.path.join(DIR, "claude", name + ".svg")):
-            if os.path.exists(p):
+        p = icon_path(name)
+        if p:
+            try:
                 root, w, h = svgr.load(p)
                 _ICONS[name] = (root.all_shapes(), w, h)
-                break
+            except Exception as e:             # bozuk kullanıcı ikonu şeridi düşürmesin
+                print("CraftCAD: ikon okunamadı:", p, e)
+                _ICONS[name] = ([], 0, 0)
         else:
             _ICONS[name] = ([], 0, 0)
     return _ICONS[name]
@@ -109,61 +169,113 @@ def icon_at(name, cx, cy):
 
 
 # ---------------------------------------------------------------------------- düğme türleri
-# Figma ölçüleri: büyük 38×65, küçük 44×30, hap 69×18. İçerik yerleşimi main-preview'den ölçüldü.
-KINDS = {
-    "big": dict(w=38, h=65, icon=(19, 30.5), label=dict(cx=19, bottom=58), size=11, col=WHITE),
-    "small": dict(w=44, h=30, icon=(22, 9.72), label=dict(cx=22, bottom=27.76), size=10, col=FG),
-    "pill": dict(w=69, h=18, icon=(12, 9), label=dict(left=22, cy=9), size=10, col=FG),
-}
+# Figma ölçüleri: büyük 38×65, küçük 44×30, hap 69×18. İçerik yerleşimi main-preview'den ölçüldü;
+# boy değişince ikon ve yazı aynı oranla / aynı kenar boşluğuyla taşınır.
+KINDS = ("big", "small", "pill")
+
+
+def geom(kind, defaults=False):
+    """Türün ölçüleri ve içerik yerleşimi (tema ya da Figma varsayılanı)."""
+    g = (lambda n: T.BY_KEY[f"{kind}_{n}"].default) if defaults else (lambda n: T.kind(kind, n))
+    w, h = g("w"), g("h")
+    if kind == "big":
+        out = dict(icon=(w / 2, 30.5 * h / 65), label=dict(cx=w / 2, bottom=h - 7), col="c_text_big")
+    elif kind == "small":
+        out = dict(icon=(w / 2, 9.72 * h / 30), label=dict(cx=w / 2, bottom=h - 2.24), col="c_text")
+    else:
+        out = dict(icon=(12.0, h / 2), label=dict(left=22.0, cy=h / 2), col="c_text")
+    out.update(w=w, h=h, r=g("r"), border=g("border"), size=g("label_size"))
+    return out
 
 
 def background(kind, state, special=None):
     """Düğme zemini (göreli). state: normal / hover / select / off."""
+    g = geom(kind if special is None else "big")
+    w, h, r, bw = g["w"], g["h"], g["r"], g["border"]
+    ri = max(0.0, r - bw / 2)
     if special in ("finish", "dismiss"):       # Bitir / Kapat: Figma'daki çerçeveli zemin
         if state == "off":
-            return [rect(0.5, 0.5, 37, 64, 5.5, "#323A44"), ring(0.5, 0.5, 37, 64, 5.5, "#58749C", 0.4)]
-        if state == "hover":
-            return [rect(0.5, 0.5, 37, 64, 5.5, "#30425C"), ring(0.5, 0.5, 37, 64, 5.5, "#58749C")]
-        if special == "finish":
-            return [rect(0.5, 0.5, 37, 64, 5.5, "#2F4971", 0.2), ring(0.5, 0.5, 37, 64, 5.5, "#58749C")]
-        return [rect(0.5, 0.5, 37, 64, 5.5, "#313C4A"), ring(0.5, 0.5, 37, 64, 5.5, "#58749C")]
+            fill, eop = col("c_btn_off"), 0.4
+        elif state == "hover":
+            fill, eop = col("c_btn_hover"), 1.0
+        elif special == "finish":
+            fill, eop = col("c_btn_select", 0.2), 1.0
+        else:
+            fill, eop = col("c_btn"), 1.0
+        out = [rect(bw / 2, bw / 2, w - bw, h - bw, ri, fill)] if bw > 0 else [rect(0, 0, w, h, r, fill)]
+        return out + border(w, h, r, bw, col("c_frame"), eop)
+    fills = {"normal": "c_btn", "hover": "c_btn_hover", "select": "c_btn_select", "off": "c_btn_off"}
     if kind == "big":
-        fill = {"normal": "#313C4A", "hover": "#30425C", "select": "#2F4971", "off": "#323A44"}[state]
-        out = [rect(0, 0, 38, 65, 6, fill)]
+        out = [rect(0, 0, w, h, r, col(fills[state]))]
         if state == "select":
-            out.append(ring(0.5, 0.5, 37, 64, 5.5, "#8FBAFA", 0.7))
+            out += border(w, h, r, bw, col("c_ring"), 0.7)
         return out
     if kind == "small":
-        fill = {"normal": "#313C4A", "hover": "#30425C", "select": "#2F4971", "off": "#323A44"}[state]
         edge = {"normal": 0.1, "hover": 0.1, "select": 0.7, "off": 0.0}[state]
-        out = [rect(0, 0, 44, 30, 6, fill)]
-        if edge:
-            out.append(ring(0.5, 0.5, 43, 29, 5.5, "#8FBAFA", edge))
-        return out
+        return [rect(0, 0, w, h, r, col(fills[state]))] + border(w, h, r, bw, col("c_ring"), edge)
     # hap
-    fill, fop, eop = {"normal": ("#2F4971", 0.45, 0.43), "hover": ("#2F4971", 0.8, 0.6),
-                      "select": ("#2F4971", 1.0, 0.9), "off": ("#323A44", 1.0, 0.12)}[state]
-    return [rect(0, 0, 69, 18, 9, fill, fop), ring(0.5, 0.5, 68, 17, 8.5, "#8FBAFA", eop)]
+    fill, fop, eop = {"normal": ("c_btn_select", 0.45, 0.43), "hover": ("c_btn_select", 0.8, 0.6),
+                      "select": ("c_btn_select", 1.0, 0.9), "off": ("c_btn_off", 1.0, 0.12)}[state]
+    return [rect(0, 0, w, h, r, col(fill, fop))] + border(w, h, r, bw, col("c_ring"), eop)
 
 
 def triangle():
     """Büyük düğmenin sağ alt köşesindeki açılır menü üçgeni (active.svg)."""
-    return [svgr.Shape(svgr.path_polys(
+    g = geom("big")
+    sh = [svgr.Shape(svgr.path_polys(
         "M36 61.9V56.8107C36 56.1425 35.1921 55.8079 34.7197 56.2803L29.2803 61.7197C28.8079 62.1921 "
-        "29.1425 63 29.8107 63H34.9C35.5075 63 36 62.5075 36 61.9Z"), svgr.color(TRI))]
+        "29.1425 63 29.8107 63H34.9C35.5075 63 36 62.5075 36 61.9Z"), col("c_tri"))]
+    return moved(sh, g["w"] - 38, g["h"] - 65)
 
 
-def foreground(kind, icon_name, label, design=None):
-    """İkon ve yazı (göreli). design: main-preview'deki (ikon, yazı) şekilleri; varsa aynen."""
-    k = KINDS[kind]
-    if design is not None and design[0] is not None:
-        ic = design[0]
-    else:
-        ic = icon_at(icon_name, *k["icon"]) if icon_name else []
-    if design is not None and design[1] is not None:
-        lab = design[1]
-    else:
-        lab = place(text(label, k["size"], k["col"]), **k["label"]) if label else []
+def foreground(kind, icon_name, label, design=None, bid=None, label_default=None):
+    """İkon ve yazı (göreli), temanın tür ve düğme ayarlarıyla.
+
+    design: main-preview'deki (ikon, yazı) şekilleri; tema ve kullanıcı ikonu dokunmuyorsa aynen.
+    bid: düğme kimliği (düğme başına ince ayarlar). label_default: tasarımdaki yazı (değişti mi?).
+    """
+    g, g0 = geom(kind), geom(kind, True)
+    th = T.THEME
+    b = (lambda k: th.btn(bid, k)) if bid else (lambda k: T.BUTTON_BY_KEY[k].default)
+    # ikon
+    ax, ay = g["icon"]
+    ic = []
+    d_icon = design[0] if design is not None else None
+    if d_icon is not None and not T.user_icon(icon_name):
+        ic = moved(d_icon, ax - g0["icon"][0], ay - g0["icon"][1])
+        bb = bbox(ic)
+        cx, cy = ((bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2) if bb else (ax, ay)
+    elif icon_name:
+        ic = icon_at(icon_name, ax, ay)
+        cx, cy = ax, ay
+    if ic:
+        k = T.kind(kind, "icon_scale") * b("icon_scale")
+        ic = scaled(ic, cx, cy, k)
+        ic = moved(ic, T.kind(kind, "icon_dx") + b("icon_dx"), T.kind(kind, "icon_dy") + b("icon_dy"))
+        ic = with_grow(ic, T.kind(kind, "icon_weight") + b("icon_weight"))
+        ic = swap_color(ic, FG, T.get("c_icon"), "#B0C5E3")
+    # yazı
+    lab = []
+    text_s = b("label") or label
+    size = b("label_size") or g["size"]
+    dx = T.kind(kind, "label_dx") + b("label_dx")
+    dy = T.kind(kind, "label_dy") + b("label_dy")
+    d_lab = design[1] if design is not None else None
+    same_text = not b("label") and (label_default is None or label_default == label)
+    if d_lab is not None and same_text and size == g0["size"]:
+        la, la0 = g["label"], g0["label"]
+        mx = (la.get("cx", la.get("left")) - la0.get("cx", la0.get("left")))
+        my = (la.get("bottom", la.get("cy")) - la0.get("bottom", la0.get("cy")))
+        lab = text_colors(moved(d_lab, mx + dx, my + dy))
+    elif text_s:
+        anchor = dict(g["label"])
+        for a in ("cx", "left"):
+            if a in anchor:
+                anchor[a] += dx
+        for a in ("bottom", "cy"):
+            if a in anchor:
+                anchor[a] += dy
+        lab = place(text(text_s, size, col(g["col"])), **anchor)
     return ic + lab
 
 
@@ -211,6 +323,8 @@ class Design:
                 self.titles[fid] = n.all_shapes()
         self.seps = sorted(s.bbox()[0] for n in root.walk() for s in n.shapes
                            if s.rgba[:3] == svgr.color("#40566F")[:3])
+        self.title_text = {"Frame 24": "Draw", "Frame 25": "Yardımcı", "Frame 26": "Kısıt"}
+        self.tab_names = {"DRAW": "Draw", "SURFACE": "Surface", "SOLID": "Solid", "SETTING": "Setting"}
 
 
 def _kind_of(own):
@@ -254,6 +368,41 @@ class Sprite:
 
 
 _SPRITES = {}
+_REV = [None]
+
+
+STABLE = ("fg", "bg", "static")    # anahtarı kendi tema değerlerini içeren dokular: tema değişince kalır
+
+
+def sync():
+    """Tema değiştiyse dokuları ve ikonları bırak (yeniden rasterlenir). Değiştiyse True.
+
+    Düğme zemini ve ikon / yazı dokularının anahtarı kendi tema değerlerini içerir; onlar kalır,
+    yalnız değeri değişen düğmeler yeniden rasterlenir (ayar sürüklerken şerit takılmasın).
+    """
+    if _REV[0] != T.THEME.rev:
+        _REV[0] = T.THEME.rev
+        for k in [k for k in _SPRITES if k[0][0] not in STABLE]:
+            del _SPRITES[k]
+        _ICONS.clear()
+        return True
+    return False
+
+
+COLOR_KEYS = ("c_icon", "c_text", "c_text_big", "c_btn", "c_btn_hover", "c_btn_select", "c_btn_off",
+              "c_ring", "c_frame", "c_tri", "dim_alpha")
+
+
+def kind_sig(kind):
+    """Türün görünüşünü belirleyen tema değerleri (doku anahtarı için)."""
+    return tuple(T.get(p.key) for p in T.PARAMS if p.group == kind) + tuple(T.get(k) for k in COLOR_KEYS)
+
+
+def button_sig(bid, icon_name):
+    """Düğmenin ince ayarları ve (varsa) içe aktarılmış ikonunun dosya zamanı."""
+    p = T.user_icon(icon_name)
+    return (tuple(sorted(T.THEME.buttons.get(bid, {}).items())),
+            os.path.getmtime(p) if p else None)
 
 
 def sprite(key, shapes_fn, ex, ey, w_units, h_units, s):
@@ -261,7 +410,7 @@ def sprite(key, shapes_fn, ex, ey, w_units, h_units, s):
 
     Dönen Sprite'ın (px, py) şeridin sol üstüne göre tam piksel konumudur (y aşağı).
     """
-    if len(_SPRITES) > 3000:                # ölçek çok değiştiyse eskiler gitsin
+    if len(_SPRITES) > 800:                 # ölçek ya da tema çok değiştiyse eskiler gitsin
         _SPRITES.clear()
     px, py = math.floor(ex * s + 1e-6), math.floor(ey * s + 1e-6)
     fx, fy = round(ex * s - px, 2), round(ey * s - py, 2)
@@ -278,6 +427,7 @@ def sprite(key, shapes_fn, ex, ey, w_units, h_units, s):
 
 
 def _texture(img):
+    import gpu
     h, w = img.shape[:2]
     flat = img[::-1].astype("float32").ravel()           # GPU satırları aşağıdan yukarı
     buf = gpu.types.Buffer("FLOAT", flat.size, flat)
@@ -289,6 +439,8 @@ _SHADER = []
 
 def blit(sp, ox, oy_top):
     """Sprite'ı bölgeye koy: (ox, oy_top) şeridin sol üst köşesi (bölge pikseli, y yukarı)."""
+    import gpu
+    from gpu_extras.batch import batch_for_shader
     if not _SHADER:
         _SHADER.append(gpu.shader.from_builtin("IMAGE"))
     sh = _SHADER[0]
@@ -305,3 +457,4 @@ def blit(sp, ox, oy_top):
 
 def clear():
     _SPRITES.clear()
+    _ICONS.clear()

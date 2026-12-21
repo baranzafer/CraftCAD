@@ -1,5 +1,41 @@
 # Değişiklikler
 
+## 0.3.10 — Şerit teması: tasarımı Blender'ın içinden ayarlama
+
+Şeridin görünüşü artık Blender'dan ayarlanabiliyor. Bütün değerlerin varsayılanı Figma
+tasarımındaki ölçülerdir; tema boşken Çizim sekmesi 0.3.9'la piksel piksel aynı çizilir.
+
+- **Nereden:** şeritte **Setting › Tema**: Edit, Export, Import, Reset. Ayarlar N panelinde,
+  **CraftCAD › Tema (şerit görünüşü)** başlığı altında.
+- **Genel ayarlar** (bölüm bölüm, her bölüm ayrı sıfırlanır):
+  - *Şerit:* yükseklik, köşe, bordür kalınlığı, sekme çizgisi, ayraç kalınlığı / konumu, sağ boşluk, logo
+    büyüklüğü ve konumu.
+  - *Sekmeler ve başlıklar:* sekme yazı boyu, seçili sekme kalın mı, sekme aralığı ve konumu, sekme
+    zemininin ölçüleri, grup başlığı yazı boyu ve konumu.
+  - *Yerleşim ve boşluklar:* sol boşluk, grup–ayraç arası, büyük / küçük / hap düğme aralıkları,
+    satır aralıkları, düğmelerin üstü. "Figma'daki konumlar" açıkken tasarımdaki küçük düzensizlikler
+    korunur (ör. bir küçük düğme sütunu 1 px yakın); kapatınca her şey düzgün ızgaraya oturur.
+  - *Büyük / küçük / hap düğme:* genişlik, yükseklik, köşe, bordür kalınlığı, yazı boyu ve konumu,
+    ikon büyüklüğü, konumu ve **kalınlığı** (− inceltir, + kalınlaştırır; Figma'nın dolgu ikonlarında
+    kenar kaydırılır, çizgi ikonlarında çizgi kalınlığı değişir).
+  - *Açılır menü ve ipucu:* yazı boyları, satır yüksekliği, ikon / yazı konumu, köşe.
+  - *Renkler:* zemin, bordür, ayraç, yazılar, ikon, düğme durumları, seçili çerçeve, sekmeler, menü.
+- **Düğme başına:** Edit açıkken şeritteki bir düğmeye tıklamak onu seçer (çalıştırmaz; turuncu
+  çerçeve). "Seçili düğme" bölümünde o düğmenin yazısı, konumu, yazı boyu / konumu, ikon büyüklüğü /
+  konumu / kalınlığı ayrıca ayarlanır.
+- **İkonlar (SVG):** seçili düğmenin ikonu SVG olarak dışa aktarılır ya da yerine bir SVG konur (aynı
+  ikonu kullanan bütün düğmeler değişir; "Özgün ikona dön" geri alır). "İkonlar ve dosyalar"
+  bölümünden bütün ikonlar bir klasöre yazılır; Figma'da düzenlenip aynı adlarla klasörden geri
+  yüklenir.
+- **Kalıcılık:** tema ve içe aktarılan ikonlar eklentinin kullanıcı klasöründe (`theme.json`,
+  `icons/`) durur; eklenti yeniden kurulunca silinmez. Export tema dosyasına ikonları da yazar;
+  Import ikonlarıyla birlikte yükler.
+- Değer değişince yalnız etkilenen parçalar yeniden çizilir (tek düğmenin ayarı ~0,2 s).
+- Figma'da olmayan sekmelerde (Surface, Solid, Setting) grup başlıkları artık Draw'daki gibi taban
+  çizgisine oturuyor (önceden "ş" gibi alt uçlu harflerde yukarı kayıyordu).
+- Geliştirici: `devkit/tools/bar_preview.py` artık Blender'sız da çalışır (`fakebpy`) ve bir tema
+  dosyası alabilir; yeni testler `devkit/tests/test_theme.py`.
+
 ## 0.3.9 — Şerit birebir Figma tasarımından
 
 0.3.8'deki şerit tasarıma benzetilerek elle çizilmişti; artık kullanıcının Figma'dan dışa

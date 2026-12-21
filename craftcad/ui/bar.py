@@ -5,6 +5,9 @@ sekmesi Figma'daki konumlarla aynen çizilir; tasarımda olmayan düğmeler ayn�
 (büyük 38×65, küçük 44×30, hap 69×18). Durumlar Figma'daki gibi: seçili, normal, üstünde,
 kullanılamaz. Henüz olmayan özellikler kullanılamaz düğme olarak durur; ipucu sebebini söyler.
 
+Ölçüler, boşluklar, yazı boyları, ikon ayarları ve renkler temadan (`theme`) gelir; varsayılanları
+Figma'dır. Ayarlar › Tema › Edit açıkken düğmeye tıklamak onu tema için seçer (`themeui`).
+
 Görünüş `barart`'tadır (rasterlenmiş SVG dokuları). Çizim `POST_PIXEL` ile yapılır; tık ve imleç
 bir gizmo ile alınır (gizmonun `test_select`'i imleç her kımıldadığında çağrılır, tık da ona
 gelir). Taslak düzenlenirken tık önce düzenleme operatörüne gider; o, şeridin üstündeki tıkı
@@ -18,9 +21,12 @@ import gpu
 
 from . import barart as art
 from . import draw, store
+from . import theme as T
 
 OPEN = [True]
-STATE = {"tab": "DRAW", "hover": None, "hover_t": 0.0, "flyout": None, "variant": {}}
+STATE = {"tab": "DRAW", "hover": None, "hover_t": 0.0, "flyout": None, "variant": {},
+         "theme_edit": False, "theme_sel": None}
+ON_THEME_SELECT = []    # tema düzenlerken düğme seçilince çağrılır (N paneli değerleri yükler)
 LAYOUTS = {}        # bölge işaretçisi -> Layout (son çizilen)
 SOON = "Henüz yok: sıradaki sürümlerde gelecek"
 SOLID_SOON = "Henüz yok: katı modelleme 0.4.0 ve sonrasında"
@@ -233,7 +239,6 @@ def draw_items():
 
 # Draw sekmesine eklenen hap sütunu (tasarımda yer yoktu): Figma'daki hap aralığıyla
 DRAW_EXTRA = [lambda: _tool("ONPLANE", "On plane", "onplane", "Düzlem üstünde")]
-EXTRA_DX = 73
 
 
 def other_tabs():
@@ -288,11 +293,25 @@ def other_tabs():
                  "N", active=_sidebar_on, title="Yan panel"),
             Item("help", "Keys", "keys", ("sidebar",), "Kısayol listesi: N panelinde CraftCAD: Kısayollar",
                  title="Kısayollar")]),
+        ("Tema", "big", [
+            Item("theme_edit", "Edit", "theme_edit", ("theme_edit",),
+                 "Şeridin görünüşünü düzenler: ölçüler, yazılar, boşluklar, ikonlar, renkler (N paneli: "
+                 "CraftCAD › Tema). Açıkken düğmeye tıklamak onu seçer; düğme başına ayar ve ikon değişimi",
+                 active=lambda: STATE["theme_edit"], title="Temayı düzenle"),
+            Item("theme_export", "Export", "theme_export", ("op", "craftcad.theme_export"),
+                 "Temayı (kullanıcı ikonlarıyla birlikte) bir .json dosyasına kaydeder",
+                 title="Temayı dışa aktar"),
+            Item("theme_import", "Import", "theme_import", ("op", "craftcad.theme_import"),
+                 "Bir tema dosyasını (.json) yükler", title="Temayı içe aktar"),
+            Item("theme_reset", "Reset", "theme_reset", ("op", "craftcad.theme_reset"),
+                 "Bütün tema ayarlarını Figma tasarımına döndürür (kullanıcı ikonları kalır)",
+                 title="Temayı sıfırla")]),
     ]
     return {"SURFACE": surface, "SOLID": solid, "SETTING": setting}
 
 
 TABS = ("DRAW", "SURFACE", "SOLID", "SETTING")
+THEME_ITEMS = {"theme_edit", "theme_export", "theme_import", "theme_reset"}   # düzenlerken de çalışır
 
 
 def _gizmo_on():
@@ -306,67 +325,181 @@ def _sidebar_on():
 
 
 # ---------------------------------------------------------------------------- yerleşim (Figma birimi)
+# Yerleşim parametriktir: gruplar (aralarında ayraç), gruplarda sütunlar, sütunlarda düğmeler.
+# Ölçüler ve boşluklar temadan gelir. Çizim sekmesinin yapısı Figma'dan okunur; "Figma'daki
+# konumlar" açıkken her sütun / düğme / ayraç, tasarımdaki konumuyla varsayılan değerlerle
+# hesaplanan konumu arasındaki farkı (Figma düzeltmesi) korur: tema varsayılandayken birebir Figma.
 class Slot:
     def __init__(self, item, kind, x, y, art_icon=None, art_label=None):
         self.item, self.kind, self.x, self.y = item, kind, x, y
         self.art_icon, self.art_label = art_icon, art_label       # Figma'daki şekiller (göreli)
-        k = art.KINDS[kind]
-        self.w, self.h = k["w"], k["h"]
+        g = art.geom(kind)
+        self.w, self.h = g["w"], g["h"]
 
 
 class TabLayout:
     def __init__(self, width):
-        self.width, self.slots, self.seps, self.titles = width, [], [], []    # titles: (anahtar, şekiller)
+        self.width, self.slots, self.seps, self.titles = width, [], [], []    # titles: şekil listeleri
+
+
+class Col:
+    """Bir sütun: tür ve yukarıdan aşağı düğmeler [(Item, Figma düğmesi ya da None, ikon kalsın, yazı kalsın)]."""
+
+    def __init__(self, kind, entries, fx=None, fys=None):
+        self.kind, self.entries, self.fx, self.fys = kind, entries, fx, fys
+        self.cx = 0.0                   # Figma düzeltmesi (x)
+        self.cy = [0.0] * len(entries)  # Figma düzeltmesi (satır başına y)
+
+
+class Group:
+    def __init__(self, cols, title=None, design_title=None):
+        self.cols, self.title, self.design_title = cols, title, design_title
+        self.csep = 0.0                 # önündeki ayracın Figma düzeltmesi
+
+
+def _default(key):
+    return T.BY_KEY[key].default
+
+
+def row_y(kind, r, P=None):
+    P = P or T.get
+    top = P("content_top")
+    if kind == "big":
+        return top
+    if kind == "small":
+        return top + r * (P("small_h") + P("small_row_gap"))
+    return top + P("pill_top") + r * (P("pill_h") + P("pill_row_gap"))
+
+
+def place_groups(groups, P=None):
+    """Grupları soldan sağa diz. Dönüş: (sütun x'leri [[x]], ayraç x'leri, bitiş x)."""
+    P = P or T.get
+    x = P("pad_left")
+    xs, seps = [], []
+    for gi, grp in enumerate(groups):
+        if gi:
+            sx = x + P("group_gap")
+            seps.append(sx)
+            x = sx + P("sep_w") + P("group_gap")
+        cx = []
+        for ci, c in enumerate(grp.cols):
+            if ci:
+                x += P(f"{c.kind}_gap")
+            cx.append(x)
+            x += P(f"{c.kind}_w")
+        xs.append(cx)
+    return xs, seps, x
+
+
+def _draw_groups():
+    """Çizim sekmesinin yapısı Figma'dan; Figma düzeltmeleri varsayılan değerlere göre."""
+    d = art.design()
+    items = draw_items()
+    groups = [Group([]) for _ in range(len(d.seps) + 1)]
+    for did, b in sorted(d.buttons.items(), key=lambda kv: (kv[1].x, kv[1].y)):
+        if did not in items:
+            continue
+        grp = groups[sum(1 for sx in d.seps if sx < b.x)]
+        it, keep_icon, keep_label = items[did]
+        e = (it, b, keep_icon, keep_label)
+        if grp.cols and abs(grp.cols[-1].fx - b.x) < 1:
+            grp.cols[-1].entries.append(e)
+            grp.cols[-1].fys.append(b.y)
+        else:
+            grp.cols.append(Col(b.kind, [e], b.x, [b.y]))
+    # Figma düzeltmeleri (varsayılan değerlerle hesaplanan konuma göre)
+    xs, seps, _ = place_groups(groups, _default)
+    for gi, grp in enumerate(groups):
+        if gi:
+            grp.csep = d.seps[gi - 1] - seps[gi - 1]
+        for ci, c in enumerate(grp.cols):
+            c.cx = c.fx - xs[gi][ci]
+            c.cy = [fy - row_y(c.kind, r, _default) for r, fy in enumerate(c.fys)]
+    # grup başlıkları: Figma'daki konumuyla, grubun Figma'daki ortasına göre
+    for fid, shapes in d.titles.items():
+        bb = art.bbox(shapes)
+        mid = (bb[0] + bb[2]) / 2
+        for grp in groups:
+            g0, g1 = _span(grp, None, _default, True)
+            if g0 <= mid <= g1:
+                grp.design_title = (fid, shapes, mid - (g0 + g1) / 2)
+                grp.title = d.title_text.get(fid)
+    # eklenen hap sütunu (tasarımda yoktu): son hap sütununun yanına, onun düzeltmesiyle
+    for grp in groups:
+        pills = [c for c in grp.cols if c.kind == "pill"]
+        if pills and DRAW_EXTRA:
+            last = pills[-1]
+            ex = Col("pill", [(mk(), None, True, True) for mk in DRAW_EXTRA])
+            ex.cx, ex.cy = last.cx, last.cy[:len(ex.entries)]
+            grp.cols.insert(grp.cols.index(last) + 1, ex)
+            break
+    return groups
+
+
+def _span(grp, xs_g, P, exact):
+    """Grubun soldan sağa kapladığı aralık (Figma düzeltmeleriyle)."""
+    if xs_g is None:                                   # Figma'daki (varsayılan + düzeltme = tasarım)
+        cols = [c for c in grp.cols if c.fx is not None]
+        return cols[0].fx, cols[-1].fx + T.BY_KEY[f"{cols[-1].kind}_w"].default
+    c0, c1 = grp.cols[0], grp.cols[-1]
+    x0 = xs_g[0] + (c0.cx if exact else 0)
+    x1 = xs_g[-1] + (c1.cx if exact else 0) + P(f"{c1.kind}_w")
+    return x0, x1
+
+
+def _other_groups(tab):
+    groups = []
+    for title, kind, items in other_tabs()[tab]:
+        per = {"big": 1, "small": 2, "pill": 3}[kind]
+        cols = [Col(kind, [(it, None, True, True) for it in items[i:i + per]]) for i in range(0, len(items), per)]
+        groups.append(Group(cols, title))
+    return groups
 
 
 def layout(tab):
-    d = art.design()
-    lay = TabLayout(d.W + EXTRA_DX)
-    if tab == "DRAW":
-        cut = d.buttons["Finish"].x - 20                         # bunun sağındakiler sağa kayar
-        for did, (it, keep_icon, keep_label) in draw_items().items():
-            b = d.buttons.get(did)
-            if b is None:
-                continue
-            x = b.x + (EXTRA_DX if b.x > cut else 0)
-            lay.slots.append(Slot(it, b.kind, x, b.y, b.icon if keep_icon else None,
-                                  b.label if keep_label else None))
-        px = d.buttons["Midpoint_2"].x + EXTRA_DX
-        for k, mk in enumerate(DRAW_EXTRA):
-            lay.slots.append(Slot(mk(), "pill", px, d.buttons["Tangent"].y + 21 * k))
-        lay.seps = [x + (EXTRA_DX if x > cut else 0) for x in d.seps]
-        for fid, shapes in d.titles.items():
-            dx = EXTRA_DX / 2 if fid == "Frame 26" else 0                # Kısıt başlığı ortada kalsın
-            lay.titles.append(art.moved(shapes, dx, 0))
-        return lay
-    x = 18.0
-    for title, kind, items in other_tabs()[tab]:
-        x0 = x
-        if kind == "big":
-            for it in items:
-                lay.slots.append(Slot(it, "big", x, 45))
-                x += 43
-            x1 = x - 5
-        elif kind == "small":
-            cols = (len(items) + 1) // 2
-            for k, it in enumerate(items):
-                c, r = divmod(k, 2)
-                lay.slots.append(Slot(it, "small", x + 50 * c, (45.35, 79.65)[r]))
-            x1 = x + 50 * cols - 6
-        else:
-            cols = (len(items) + 2) // 3
-            for k, it in enumerate(items):
-                c, r = divmod(k, 3)
-                lay.slots.append(Slot(it, "pill", x + 73 * c, (50, 71, 92)[r]))
-            x1 = x + 73 * cols - 4
-        lay.titles.append(art.place(art.text(title, 10, art.FG), cx=(x0 + x1) / 2, bottom=124.98))
-        lay.seps.append(x1 + 14)
-        x = x1 + 29
-    lay.seps.pop()                          # son grubun sağında ayraç yok
+    exact = T.get("figma_exact")
+    groups = _draw_groups() if tab == "DRAW" else _other_groups(tab)
+    if tab != "DRAW":
+        exact = False
+    xs, seps, end = place_groups(groups)
+    lay = TabLayout(0)
+    th = T.THEME
+    for gi, grp in enumerate(groups):
+        for ci, c in enumerate(grp.cols):
+            for r, (it, b, keep_icon, keep_label) in enumerate(c.entries):
+                x = xs[gi][ci] + (c.cx if exact else 0) + th.btn(it.id, "dx")
+                y = row_y(c.kind, r) + (c.cy[r] if exact and r < len(c.cy) else 0) + th.btn(it.id, "dy")
+                lay.slots.append(Slot(it, c.kind, x, y,
+                                      b.icon if (b is not None and keep_icon) else None,
+                                      b.label if (b is not None and keep_label) else None))
+        if gi:
+            lay.seps.append(seps[gi - 1] + (grp.csep if exact else 0))
+        x0, x1 = _span(grp, xs[gi], T.get, exact)
+        mid = (x0 + x1) / 2
+        dt = grp.design_title
+        same = T.get("title_size") == _default("title_size")
+        if dt is not None and same:
+            fid, shapes, off = dt
+            bb = art.bbox(shapes)
+            lay.titles.append(art.text_colors(art.moved(
+                shapes, mid + (off if exact else 0) - (bb[0] + bb[2]) / 2, T.get("title_base") - _default("title_base"))))
+        elif grp.title:
+            sh = art.text(grp.title, T.get("title_size"), art.col("c_text"))
+            bb = art.bbox(sh)
+            if bb:
+                cx = mid + (dt[2] if dt is not None and exact else 0)
+                lay.titles.append(art.moved(sh, cx - (bb[0] + bb[2]) / 2, T.get("title_base")))
+    last = groups[-1]
+    lay.end = _span(last, xs[-1], T.get, exact)[1]
     return lay
 
 
 _LAYOUT = {}
+
+
+def ribbon_width():
+    """Bütün sekmeler aynı genişlikte: en geniş sekmenin son düğmesi + sağ boşluk."""
+    return max(tab_layout(t).end for t in TABS) + T.get("right_pad")
 
 
 def tab_layout(tab):
@@ -385,6 +518,7 @@ class Layout:
         self.s = 1.0
         self.ox = self.oy = 0
         self.buttons = {}           # düğme kimliği -> (x0, y0, x1, y1, Item)
+        self.slots = {}             # düğme kimliği -> Slot
         self.flyout = None
 
     def at(self, x, y):
@@ -419,11 +553,19 @@ def _hovered(region, kind, payload):
 
 
 # ---------------------------------------------------------------------------- çizim
+def sync():
+    """Tema değiştiyse yerleşimi ve dokuları yeniden kur."""
+    if art.sync():
+        _LAYOUT.clear()
+        _ABS.clear()
+
+
 def _draw():
     ctx = bpy.context
     region, area = ctx.region, ctx.area
     if region is None or area is None or region.type != "WINDOW":
         return
+    sync()
     ui = ctx.preferences.system.ui_scale
     left, right, top = _bounds(region, area)
     lay = Layout()
@@ -441,72 +583,105 @@ def _draw():
 
 
 def _draw_toggle(lay, region, ui, right, top):
-    w, h = 44, 30
+    g = art.geom("small")
+    w, h = g["w"], g["h"]
     tx1 = round(right - 128 * ui)
     ty1 = round(top - 10 * ui)
     tx0, ty0 = tx1 - round(w * ui), ty1 - round(h * ui)
     hov = _hovered(region, "toggle", None)
     state = "select" if OPEN[0] else ("hover" if hov else "normal")
-    sp = art.sprite(("toggle", state), lambda: art.background("small", state) + art.icon_at("logo-icon", 22, 15),
+    sp = art.sprite(("toggle", state), lambda: art.background("small", state) + art.icon_at("logo-icon", w / 2, h / 2),
                     0, 0, w, h, ui)
     art.blit(sp, tx0, ty1)
     lay.toggle = (tx0, ty0, tx1, ty1)
     lay.hits.append((tx0, ty0, tx1, ty1, "toggle", None))
 
 
+def logo_shapes():
+    d = art.design()
+    sh = d.logo
+    k = T.get("logo_scale")
+    if k != 1:
+        bb = art.bbox(sh)
+        sh = art.scaled(sh, bb[0], (bb[1] + bb[3]) / 2, k)
+    return art.text_colors(art.moved(sh, T.get("logo_dx"), T.get("logo_dy")))
+
+
 def _draw_ribbon(lay, region, ui, left, top):
     tab = STATE["tab"]
     tl = tab_layout(tab)
+    W, H = ribbon_width(), T.get("panel_h")
     avail = lay.toggle[0] - 10 * ui - (left + 8 * ui)
-    f = next((f for f in FITS if tl.width * ui * f <= avail), FITS[-1])
+    f = next((f for f in FITS if W * ui * f <= avail), FITS[-1])
     s = ui * f
     ox, oy = round(left + 8 * ui), round(top - 8 * ui)
     lay.s, lay.ox, lay.oy = s, ox, oy
-    d = art.design()
-    W = tl.width
 
     def static():
-        out = [art.rect(0, 0, W, 147, 12, "#323840"), art.rect(1, 38, W - 2, 1, 0, "#45505E")]
-        out += d.logo
-        out += [art.rect(x, 45, 1, 84, 0, "#40566F") for x in tl.seps]
+        r, bw = T.get("panel_r"), T.get("panel_border")
+        out = [art.rect(0, 0, W, H, r, art.col("c_panel"))]
+        if T.get("header_line") > 0:
+            out.append(art.rect(1, T.get("header_y"), W - 2, T.get("header_line"), 0, art.col("c_header")))
+        out += logo_shapes()
+        if T.get("sep_w") > 0:
+            out += [art.rect(x, T.get("sep_top"), T.get("sep_w"), T.get("sep_h"), 0, art.col("c_sep")) for x in tl.seps]
         for sh in tl.titles:
             out += sh
-        clip = art.svgr.rrect_polys(0, 0, W, 147, 12)               # Figma'daki çerçeve kırpması
-        out = [art.svgr.Shape(sh.polys, sh.rgba, sh.clips + [clip]) for sh in out]
-        out.append(art.ring(0.5, 0.5, W - 1, 146, 11.5, "#46505E"))
+        clip = art.svgr.rrect_polys(0, 0, W, H, r)               # Figma'daki çerçeve kırpması
+        out = [sh.with_(clips=sh.clips + [clip]) for sh in out]
+        out += art.border(W, H, r, bw, art.col("c_panel_border"))
         return out
-    art.blit(art.sprite(("static", tab, W), static, 0, 0, W, 147, s), ox, oy)
-    lay.panel = (ox, oy - 147 * s, ox + W * s, oy)
+    # zemin düğme başına ayarlara bağlı değil: yalnız genel tema değerleri değişince yeniden çizilir
+    skey = ("static", tab, W, tuple(sorted(T.THEME.values.items())))
+    art.blit(art.sprite(skey, static, 0, 0, W, H, s), ox, oy)
+    lay.panel = (ox, oy - H * s, ox + W * s, oy)
     lay.hits.append(lay.panel + ("panel", None))
     _draw_tabs(lay, region, s)
     for sl in tl.slots:
         _button(lay, region, sl, s)
+    if STATE["theme_edit"]:
+        _draw_theme_marks(lay, tl, s)
     _draw_flyout(lay, region, s)
     _draw_tooltip(lay, region, s)
+
+
+def tab_centers():
+    """Sekme yazılarının ortaları (x) ve dikey kayma."""
+    d = art.design()
+    c0 = {t: (lambda b: (b[0] + b[2]) / 2)(art.bbox(d.tab_labels[t])) for t in TABS}
+    gap, dx = T.get("tab_gap"), T.get("tab_dx")
+    g0 = _default("tab_gap")
+    if T.get("figma_exact"):
+        return {t: c0[t] + i * (gap - g0) + dx for i, t in enumerate(TABS)}
+    return {t: c0[TABS[0]] + i * gap + dx for i, t in enumerate(TABS)}
 
 
 def _tab_label(t, on):
     """Sekme yazısı (mutlak şerit birimi). Seçili sekme Bold, Figma'daki Draw gibi; aynı taban ve orta."""
     d = art.design()
-    if on == (t == "DRAW"):                 # Figma'da olan hâl: Draw seçili, öbürleri değil
-        return d.tab_labels[t]
+    cx = tab_centers()[t]
+    dy = T.get("tab_dy")
+    size = T.get("tab_size")
+    bold = on and T.get("tab_bold")
     b = art.bbox(d.tab_labels[t])
-    name = {"DRAW": "Draw", "SURFACE": "Surface", "SOLID": "Solid", "SETTING": "Setting"}[t]
-    sh = art.text(name, 15, art.FG, "Bold" if on else "Medium")
+    if size == _default("tab_size") and on == (t == "DRAW") and bold == on:   # Figma'da olan hâl
+        return art.text_colors(art.moved(d.tab_labels[t], cx - (b[0] + b[2]) / 2, dy))
+    sh = art.text(d.tab_names[t], size, art.col("c_text"), "Bold" if bold else "Medium")
     bb = art.bbox(sh)
-    return art.moved(sh, (b[0] + b[2]) / 2 - (bb[0] + bb[2]) / 2, d.tab_base[t])
+    return art.moved(sh, cx - (bb[0] + bb[2]) / 2, d.tab_base[t] + dy)
 
 
 def _draw_tabs(lay, region, s):
     d = art.design()
-    sx, sy, sw, sh = d.tab_sel
+    sy = d.tab_sel[1] + T.get("tab_dy")
+    sw, sh, r = T.get("tab_bg_w"), T.get("tab_bg_h"), T.get("tab_bg_r")
+    centers = tab_centers()
     for t in TABS:
-        b = art.bbox(d.tab_labels[t])
-        x0 = (b[0] + b[2]) / 2 - sw / 2
+        x0 = centers[t] - sw / 2
         on = t == STATE["tab"]
         if on or _hovered(region, "tab", t):
-            col = "#2F4971" if on else "#30425C"
-            art.blit(art.sprite(("tabbg", col), lambda col=col: [art.rect(0, 0, sw, sh, 7, col)],
+            ck = "c_tab_sel" if on else "c_tab_hover"
+            art.blit(art.sprite(("tabbg", ck), lambda ck=ck: [art.rect(0, 0, sw, sh, r, art.col(ck))],
                                 x0, sy, sw, sh, s), lay.ox, lay.oy)
         _blit_abs(("tablab", t, on), lambda t=t, on=on: _tab_label(t, on), s, lay)
         lay.hits.append((lay.ox + x0 * s, lay.oy - (sy + sh) * s, lay.ox + (x0 + sw) * s, lay.oy - sy * s, "tab", t))
@@ -520,6 +695,9 @@ def _blit_abs(key, shapes_fn, s, lay):
     if key not in _ABS:
         sh = shapes_fn()
         b = art.bbox(sh)
+        if b is not None and any(x.grow > 0 for x in sh):
+            g = max(x.grow for x in sh)
+            b = (b[0] - g, b[1] - g, b[2] + g, b[3] + g)
         _ABS[key] = (art.moved(sh, -b[0], -b[1]), b) if b else ([], None)
     sh, b = _ABS[key]
     if sh:
@@ -541,7 +719,8 @@ def _state(region, it):
 def _button(lay, region, sl, s):
     it = sl.item
     state = _state(region, it)
-    art.blit(art.sprite(("bg", sl.kind, state, it.special), lambda: art.background(sl.kind, state, it.special),
+    ksig = art.kind_sig(sl.kind if it.special is None else "big")
+    art.blit(art.sprite(("bg", sl.kind, state, it.special, ksig), lambda: art.background(sl.kind, state, it.special),
                         sl.x, sl.y, sl.w, sl.h, s), lay.ox, lay.oy)
     # ikon: değişkenli düğmede seçilen değişkenin ikonu (ilk değişkende Figma'daki ikon kalır)
     vi = it.variant_index() if it.variants and not it.flyout_only else 0
@@ -550,17 +729,39 @@ def _button(lay, region, sl, s):
     off = state == "off"
 
     def fg():
-        sh = art.foreground(sl.kind, icon_name, it.label, (use_art, sl.art_label))
-        return art.tinted(sh, art.DIM_ALPHA) if off else sh
-    art.blit(art.sprite(("fg", it.id, icon_name, off), fg, sl.x, sl.y, sl.w, sl.h, s), lay.ox, lay.oy)
+        sh = art.foreground(sl.kind if it.special is None else "big", icon_name, it.label,
+                            (use_art, sl.art_label), bid=it.id)
+        return art.tinted(sh, art.dim_alpha()) if off else sh
+    # ikon ve yazı düğmenin dışına taşabilir (büyütme, kaydırma): kutu payla genişletilir
+    m = 12
+    key = ("fg", it.id, icon_name, off, ksig, art.button_sig(it.id, icon_name))
+    art.blit(art.sprite(key, lambda: art.moved(fg(), m, m),
+                        sl.x - m, sl.y - m, sl.w + 2 * m, sl.h + 2 * m, s), lay.ox, lay.oy)
     if sl.kind == "big" and it.variants and not it.flyout_only and not off:
         art.blit(art.sprite(("tri",), art.triangle, sl.x, sl.y, sl.w, sl.h, s), lay.ox, lay.oy)
     x0, y1 = lay.ox + sl.x * s, lay.oy - sl.y * s
     x1, y0 = x0 + sl.w * s, y1 - sl.h * s
     lay.hits.append((x0, y0, x1, y1, "item", it.id))
     lay.buttons[it.id] = (x0, y0, x1, y1, it)
+    lay.slots[it.id] = sl
     if sl.kind == "big" and it.variants and not it.flyout_only:      # üçgen: menüyü açar
         lay.hits.append((x1 - 14 * s, y0, x1, y0 + 14 * s, "arrow", it.id))
+
+
+SEL_COL = "#F2A33A"
+
+
+def _draw_theme_marks(lay, tl, s):
+    """Tema düzenlerken: düzenlenebilir düğmelerin silik çerçevesi, seçilinin turuncu çerçevesi."""
+    sel = STATE["theme_sel"]
+    for sl in tl.slots:
+        if sl.item.id in THEME_ITEMS:
+            continue
+        on = sl.item.id == sel
+        w, h = sl.w + 4, sl.h + 4
+        art.blit(art.sprite(("tsel", on, w, h), lambda on=on, w=w, h=h: [
+            art.ring(0.75, 0.75, w - 1.5, h - 1.5, 7.25, SEL_COL, 1.0 if on else 0.25, 1.5)],
+            sl.x - 2, sl.y - 2, w, h, s), lay.ox, lay.oy)
 
 
 def _find(item_id):
@@ -571,42 +772,51 @@ def _find(item_id):
     return None
 
 
+def find_slot(item_id):
+    for tab in TABS:
+        for sl in tab_layout(tab).slots:
+            if sl.item.id == item_id:
+                return tab, sl
+    return None, None
+
+
 # ---------------------------------------------------------------------------- açılır menü
-MENU_ROW = 26           # sub-menu-preview.svg: satır aralığı 26, ikon ortası x 20, yazı solu 39
-
-
 def _draw_flyout(lay, region, s):
     f = STATE["flyout"]
     if f is None or f[0] != region.as_pointer() or f[1] not in lay.buttons:
         return
     x0, y0, x1, y1, it = lay.buttons[f[1]]
     n = len(it.variants)
-    wu = max(138, 39 + max(art.text_width(v.label, 10) for v in it.variants) + 16)
-    hu = 10 + MENU_ROW * n
+    row, size = T.get("menu_row"), T.get("menu_size")
+    ix, lx, mr = T.get("menu_icon_x"), T.get("menu_label_x"), T.get("menu_r")
+    wu = max(138, lx + max(art.text_width(v.label, size) for v in it.variants) + 16)
+    hu = 10 + row * n
     mx = round(x0)
     my = round(y0 - 4 * s)                                      # menünün üstü (y yukarı)
     cur = it.variant_index() if not it.flyout_only else -1
 
     def bg():
-        return [art.rect(0.5, 0.5, wu - 1, hu - 1, 6.5, "#30425C"), art.ring(0.5, 0.5, wu - 1, hu - 1, 6.5, "#3B587F")]
+        return [art.rect(0.5, 0.5, wu - 1, hu - 1, mr, art.col("c_menu")),
+                art.ring(0.5, 0.5, wu - 1, hu - 1, mr, art.col("c_menu_border"))]
     art.blit(art.sprite(("menu", wu, hu), bg, 0, 0, wu, hu, s), mx, my)
     lay.flyout = (mx, my - hu * s, mx + wu * s, my)
     lay.hits.append(lay.flyout + ("panel", None))
     for k, v in enumerate(it.variants):
         ok, _ = v.enabled()
         on = _hovered(region, "fly", (it.id, k))
-        ry = 5 + MENU_ROW * k
+        ry = 5 + row * k
         if ok and (on or k == cur or (it.flyout_only and v.active())):
             op = 1.0 if on else 0.5
-            art.blit(art.sprite(("mrow", wu, op), lambda op=op: [art.rect(0, 0, wu - 8, MENU_ROW, 5, "#2F4971", op)],
-                                4, ry, wu - 8, MENU_ROW, s), mx, my)
+            art.blit(art.sprite(("mrow", wu, op), lambda op=op: [art.rect(0, 0, wu - 8, row, 5, art.col("c_btn_select"), op)],
+                                4, ry, wu - 8, row, s), mx, my)
 
         def fg(v=v, ok=ok, k=k):
-            cy = 18 + MENU_ROW * k
-            sh = art.icon_at(v.icon, 20.25, cy) + art.place(art.text(v.label, 10, art.WHITE), left=39, cy=cy)
-            return sh if ok else art.tinted(sh, art.DIM_ALPHA)
+            cy = 5 + row * k + row / 2
+            sh = art.swap_color(art.icon_at(v.icon, ix, cy), art.FG, T.get("c_icon"), "#B0C5E3")
+            sh += art.place(art.text(v.label, size, art.col("c_text_big")), left=lx, cy=cy)
+            return sh if ok else art.tinted(sh, art.dim_alpha())
         art.blit(art.sprite(("mfg", it.id, k, ok), fg, 0, 0, wu, hu, s), mx, my)
-        lay.hits.append((mx, my - (ry + MENU_ROW) * s, mx + wu * s, my - ry * s, "fly", (it.id, k)))
+        lay.hits.append((mx, my - (ry + row) * s, mx + wu * s, my - ry * s, "fly", (it.id, k)))
 
 
 # ---------------------------------------------------------------------------- ipucu
@@ -627,6 +837,12 @@ def _draw_tooltip(lay, region, s):
         x0, y0 = lay.flyout[2] + 6 * s, lay.flyout[3]
     else:
         return
+    if STATE["theme_edit"] and h[1] == "item" and it.id not in THEME_ITEMS:
+        sl = lay.slots.get(it.id)
+        lines = [f"{name}  ({it.id})", "Tema düzenleme: tıklayınca bu düğme seçilir",
+                 f"Tür: {T.KIND_NAMES.get(sl.kind if sl else '', '')}; ayarlar N panelinde: CraftCAD › Tema"]
+        _tip(x0, y0 - 6 * s, s, lines, None)
+        return
     ok, why = target.enabled()
     lines = [name + (f"  ({target.key})" if target.key else "")]
     if target.tip:
@@ -637,16 +853,20 @@ def _draw_tooltip(lay, region, s):
 
 
 def _tip(x, ytop, s, lines, warn):
-    rows = [(lines[0], 11, art.WHITE)] + [(r, 10, art.FG) for r in lines[1:]]
+    ts, ss = T.get("tip_title_size"), T.get("tip_size")
+    rows = [(lines[0], ts, art.col("c_text_big"))] + [(r, ss, art.col("c_text")) for r in lines[1:]]
     if warn:
-        rows.append((warn, 10, WARN))
+        rows.append((warn, ss, WARN))
+    lh = 16 * max(ts, ss) / 11
     wu = max(art.text_width(t, sz) for t, sz, _ in rows) + 20
-    hu = 12 + 16 * len(rows)
+    hu = 12 + lh * len(rows)
+    mr = T.get("menu_r")
 
     def shapes():
-        out = [art.rect(0.5, 0.5, wu - 1, hu - 1, 6.5, "#30425C"), art.ring(0.5, 0.5, wu - 1, hu - 1, 6.5, "#3B587F")]
-        for k, (t, sz, col) in enumerate(rows):
-            out += art.moved(art.text(t, sz, col), 10, 21 + 16 * k)
+        out = [art.rect(0.5, 0.5, wu - 1, hu - 1, mr, art.col("c_menu")),
+               art.ring(0.5, 0.5, wu - 1, hu - 1, mr, art.col("c_menu_border"))]
+        for k, (t, sz, c) in enumerate(rows):
+            out += art.moved(art.text(t, sz, c), 10, 5 + lh * (k + 1))
         return out
     region = bpy.context.region
     x = round(max(4, min(x, region.width - wu * s - 4)))
@@ -709,6 +929,11 @@ def click(context, event, region, x, y):
     elif kind == "tab":
         STATE["tab"] = payload
         STATE["flyout"] = None
+    elif kind in ("item", "arrow") and STATE["theme_edit"] and payload not in THEME_ITEMS:
+        STATE["flyout"] = None
+        STATE["theme_sel"] = payload            # tema düzenleme: düğmeyi seç, çalıştırma
+        for fn in ON_THEME_SELECT:
+            fn(payload)
     elif kind in ("item", "arrow"):
         it = _find(payload)
         if it is None:
@@ -785,6 +1010,8 @@ def run(context, event, region, it):
         getattr(getattr(bpy.ops, mod), name)("INVOKE_DEFAULT", **(a[2] if len(a) > 2 else {}))
     elif k == "analysis":
         context.scene.craftcad_analysis = a[1]
+    elif k == "theme_edit":
+        bpy.ops.craftcad.theme_edit()
     elif k == "gizmo":
         from . import gizmo
         gizmo.SHOW[0] = not gizmo.SHOW[0]

@@ -6,7 +6,7 @@ Bu dosya, Claude ile yürütülen geliştirme sohbetinin devir notudur. Başka b
 > `baranzafer/CraftCAD` deposundaki `DEVAM.md`, `DEGISIKLIKLER.md` ve `TASARIM.md`'yi oku ve
 > kaldığımız yerden devam et.
 
-Son durum: **0.3.9**, commit `882e91e` (2026-12-19).
+Son durum: **0.3.10** (2026-12-21): şerit teması. 0.3.9: commit `882e91e`.
 
 ## Çalışma kuralları (kullanıcının kalıcı istekleri)
 
@@ -66,9 +66,29 @@ Son durum: **0.3.9**, commit `882e91e` (2026-12-19).
 - **Taslak açma:** Bir araca basınca seçili taslak açılır; seçili taslak yoksa yeni 3B taslak
   açılır. Circle ve Arc ise henüz XY'de 2B taslak açar.
 
+## 0.3.10: Şerit teması
+
+- Kullanıcı 0.3.9 şeridini "benzer ama tam değil" buldu. Tasarımı kafasında oturtmadan başka işe
+  geçmek istemiyor; bu yüzden şeridin görünüşü Blender'dan ayarlanabilir yapıldı.
+- **Modüller:**
+  - `ui/theme.py` (bpy'siz, testli): şema (`PARAMS`, `BUTTON_PARAMS`), değerler, dosyalar, kullanıcı ikonları.
+  - `ui/themeui.py`: N paneli "CraftCAD › Tema", operatörler (Edit, Export / Import / Reset, ikon SVG
+    dışa / içe aktarma).
+- **Varsayılanlar Figma ölçüleridir.** Yerleşim parametrik: grup → sütun → düğme. Çizim
+  sekmesinde her sütun / ayraç "Figma düzeltmesini" taşır, yani tasarımdaki konum ile varsayılan
+  değerlerle hesaplanan konum arasındaki farkı. Tema boşken çıktı 0.3.9'la piksel piksel aynıdır
+  (`bar_preview` ile denetlendi). Bu kural korunmalı.
+- **Dokular:** düğme zemini, ikon / yazı ve şerit zemini dokularının anahtarları kendi tema
+  değerlerini içerir. Tema değişince yalnız etkilenenler yeniden rasterlenir.
+- **Bulutta önizleme:**
+  - `python -I devkit/tools/bar_preview.py -- klasör [ölçek] [tema.json]`, Blender'sız (`devkit/tools/fakebpy.py`).
+  - Kullanıcı tema dosyasını Export ile gönderirse aynısı burada çizilebilir.
+- **Blender'da denenmedi** (bulutta Blender yok): N paneli, dosya seçiciler ve tıkla-seç kullanıcının testini bekliyor.
+
 ## Bekleyenler
 
-1. **Kullanıcının 0.3.9 şerit testi:** geri bildirim bekleniyor.
+1. **Kullanıcının 0.3.10 tema testi:** geri bildirim bekleniyor (0.3.9 şeridi "tam değil" bulundu;
+   kullanıcı ince ayarı temayla kendisi yapacak).
 2. **2B/3B birleşmesi:** önerildi, **onay bekliyor**.
    - Kullanıcı taslak başlangıcında 2B/3B ayrımı istemiyor; bütün çizimler zaten 3B'ye gidiyor.
    - Kodda: `ui/edit.py` içinde `ONLY_2D = {CIRCLE, ARC, HV}` ve `ONLY_3D = {AXIS, ONPLANE}`;

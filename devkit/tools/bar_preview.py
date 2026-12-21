@@ -1,7 +1,10 @@
 """Şeridi Blender penceresi olmadan, çizim koduyla aynı yoldan PNG'ye çizer ve Figma'yla karşılaştırır.
 
-Kullanım (arka planda Blender):
+Kullanım (arka planda Blender ya da Blender'sız, numpy'li bir Python ile):
     blender -b --factory-startup --python devkit/tools/bar_preview.py -- çıktı_klasörü [ölçek]
+    python -I devkit/tools/bar_preview.py -- çıktı_klasörü [ölçek] [tema.json]
+
+Blender yoksa `fakebpy` sahte bpy / gpu modüllerini kurar; çizim yolu aynıdır.
 
 Her sekme için <klasör>/bar_<SEKME>.png yazılır. Draw sekmesi ayrıca Figma'nın
 main-preview.svg'si ile karşılaştırılır (aynı durumlar: Line seçili, Circle üstünde): eklenen
@@ -16,6 +19,10 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(__file__))
 
+import fakebpy  # noqa: E402
+
+fakebpy.install()
+
 import numpy as np  # noqa: E402
 
 from craftcad.ui import bar, barart as art, svgr  # noqa: E402
@@ -24,6 +31,10 @@ from svg_png import write_png  # noqa: E402
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 OUT = args[0] if args else "."
 S = float(args[1]) if len(args) > 1 else 1.0
+if len(args) > 2:                       # tema dosyası (Ayarlar › Tema › Export çıktısı)
+    import json
+    with open(args[2], encoding="utf-8") as _f:
+        bar.T.THEME.load_dict(json.load(_f))
 
 
 class FakeRegion:
@@ -61,8 +72,9 @@ def render(tab, hover=None, states=None):
     bar.STATE["hover"] = hover
     bar.STATE["hover_t"] = 1e18          # ipucu çizilmesin
     bar.STATE["flyout"] = None
-    W = int(np.ceil((art.design().W + bar.EXTRA_DX) * S)) + 2
-    H = int(np.ceil(147 * S)) + 2
+    bar.sync()
+    W = int(np.ceil(bar.ribbon_width() * S)) + 2
+    H = int(np.ceil(bar.T.get("panel_h") * S)) + 2
     CANVAS["img"] = np.zeros((H, W, 4), np.float32)
     lay = bar.Layout()
     lay.toggle = (10 ** 6, 0, 10 ** 6, 0)
@@ -76,6 +88,7 @@ def render(tab, hover=None, states=None):
 def main():
     os.makedirs(OUT, exist_ok=True)
     # Figma'daki durumlar: Line seçili (etkin araç), Circle üstünde
+    bar.sync()
     line = bar._find("LINE")
     line._active = lambda: True
     for t in bar.TABS:
