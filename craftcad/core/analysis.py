@@ -133,6 +133,14 @@ def edge_continuity(S1, side1, S2, side2, n=60):
             "points": p1.tolist()}
 
 
+def normals_agree(S1, side1, S2, side2, n=20):
+    """Ortak kenarda iki yamanın (parametreden gelen) normalleri aynı yüze mi bakıyor?"""
+    ts = np.linspace(0.05, 0.95, n)
+    d1 = side_derivs(S1, side1, ts)
+    d2 = side_derivs(S2, side2, _closest_on_side(S2, side2, d1[(0, 0)]))
+    return float(np.sum(np.sum(_forms(d1)[0] * _forms(d2)[0], -1))) >= 0.0
+
+
 def shared_sides(sides_a, sides_b):
     """İki yamanın ortak kenarları: [(a kenarı, b kenarı)]. Kenar = ağ eğrisinin öğe kimlikleri;
     eşleşme topolojiktir (aynı ağ eğrisi), yakınlık değil."""

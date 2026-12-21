@@ -6,7 +6,7 @@ Bu dosya, Claude ile yürütülen geliştirme sohbetinin devir notudur. Başka b
 > `baranzafer/CraftCAD` deposundaki `DEVAM.md`, `DEGISIKLIKLER.md` ve `TASARIM.md`'yi oku ve
 > kaldığımız yerden devam et.
 
-Son durum: **0.3.17** (2026-12-21): düğümde ortak teğet düzlem kısıtı (J ile 3+ eğrili düğüm) — çok yamalı köşelerde yamalar arası G1. 0.3.16: Edges aracında tık tek parça, Alt+tık zincir. 0.3.15: varsayılan tema kullanıcının ayarları. 0.3.9: commit `882e91e`.
+Son durum: **0.3.18** (2026-12-21): yamaların yönü tutarlı ("Normali çevir", yeni yama komşunun yönünü alır). 0.3.17: düğümde ortak teğet düzlem kısıtı. 0.3.16: Edges aracında tık tek parça. 0.3.9: commit `882e91e`.
 
 ## Çalışma kuralları (kullanıcının kalıcı istekleri)
 
@@ -104,8 +104,11 @@ Son durum: **0.3.17** (2026-12-21): düğümde ortak teğet düzlem kısıtı (J
 
 ## Bekleyenler
 
-0. **Kullanıcının 0.3.17 testi (tampon / tipo):** 7 kenarlı döngü üç kesikle (n34→n4, n4→n7, n34→n21) dört Coons yamasına bölündü, kullanıcı yamaları kurdu. Sıradaki: J ile n4, n34, n21'e ortak teğet düzlem → Finish → Üst, Sağ, Sol yamalarında Orta'ya G1 (Orta serbest). Çekirdekte üçü de G1 tutuyor.
-   - Açık: çok yamalı köşede **G2** için eğrilik koşulu yok (N15 G2'yi reddeder). Kullanıcı isterse sonraki adım.
+0. **Kullanıcının 0.3.18 testi (iki yamalı basit test):** kullanıcı kavramak için tamponu iki yamaya indirdi (Yüzey: 4, 7, 11, 13; Yüzey.001: 13, 16, 19, 21; ortak eğri 13). Kullanıcıyla konuşurken teknik kimlik değil rastgele adlar: yamalar Elma (Yüzey) / Armut (Yüzey.001); ortak eğri Köprü (13); uçları Martı (düğüm 3, sınır neredeyse düz, 1,9°) ve Çakıl (düğüm 10, 70,6° köşe); Martı'daki sınır eğrileri Kiraz (4, Elma) ve Lale (16, Armut); Çakıl'dakiler Mercan (11, Elma) ve Zeytin (21, Armut).
+   - Sorun 1: normaller tersti (0.3.18 düzeltir: Normali çevir).
+   - Sorun 2: G1 için Martı'da Kiraz–Lale teğet (T aracı), Çakıl'da J ile ortak teğet düzlem; sonra Armut'ta Elma'ya G1. Çekirdekte açı 0,009°, düğümler en çok 0,46 mm kayıyor.
+   - Açık: çok eğrili köşede (Çakıl) G2 için eğrilik koşulu yok; G2 N15 ile reddediliyor.
+   - Tampon (4 yama) bunun ardından aynı yolla.
 1. **Kullanıcının 0.3.15 testi:** üst bant yüksekliği, sağ tıkla tek ikon, üst çubuktaki CR düğmesi (`TOPBAR_HT_upper_bar`'a eklenir, logo PNG'si `bpy.utils.previews` ile), sağ tık menüsü, İngilizce adlar. Kullanıcı tasarımı oturtmadan başka
    işe geçmek istemiyor.
 2. **2B/3B birleşmesi:** önerildi, **onay bekliyor**.

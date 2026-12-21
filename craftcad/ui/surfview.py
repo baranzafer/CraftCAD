@@ -109,6 +109,9 @@ def _batch(obj, mode):
     nu, nv = resolution(obj, S, analysis_view=True)
     us, vs = np.linspace(0, 1, nu + 1), np.linspace(0, 1, nv + 1)
     K, H, n = analysis.curvature(S, us, vs)
+    from .surface import data
+    if data(obj).get("flip"):                       # görüntü yönü ters: normal ve H işareti
+        H, n = -H, -n
     pts = S.grid(us, vs)
     p, nn = _world(obj, pts.reshape(-1, 3), n.reshape(-1, 3))
     if mode == "ZEBRA":

@@ -1,5 +1,18 @@
 # Değişiklikler
 
+## 0.3.18 — Yamaların yönü tutarlı: "Normali çevir"
+
+- **Hata:** iki komşu yama ayrı kurulunca normalleri ters yöne bakabiliyordu (biri dışa, öteki
+  içe). Görüntüde ortak kenarda sert bir renk farkı çıkıyordu; gerçek kırılma çok daha küçüktü
+  (kullanıcının iki yamalı testinde 1,1°).
+- **Yeni yama** artık ortak kenarlı komşusunun yönünü kendiliğinden alır.
+- **Normali çevir** (Yüzey paneli, yüzey kutusunda Yeniden kur'un yanında): yamanın ön / arka
+  yüzünü değiştirir; ortak kenarla bağlı bütün yamalar ona uydurulur. Eski dosyalardaki ters
+  yamalar böyle düzelir.
+- Panel, ortak kenarda yüzü ters bakan komşuyu uyarıyla gösterir.
+- Yalnızca yöndür: kesin yüzey (kontrol ağı, kenarlar, uyum) değişmez. Görüntü normali, yüz
+  sırası ve analizde ortalama eğriliğin işareti çevrilir.
+
 ## 0.3.17 — Düğümde ortak teğet düzlem: yamalar arası G1 çok yamalı köşelerde de
 
 - **Yeni kısıt: Ortak teğet düzlem** (yalnız 3B taslak). Düğümde biten bütün eğrilerin uç

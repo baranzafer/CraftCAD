@@ -7,6 +7,9 @@
   kapısından geçemezse eski geometri kalır, durum ve sebep panelde gösterilir.
 - Bir kenar komşu yamaya G1 / G2 ile uydurulabilir (`match`: kenar -> komşu yüzey ve seviye).
   Komşu yeniden kurulunca ona uyan yamalar da yeniden kurulur; döngüye izin verilmez.
+- Yön (`flip`): kesin yüzeyin parametre yönü Gordon'dan gelir; görüntüde normal ve yüz sırası
+  `flip` ile ters çevrilebilir. Yeni yama ortak kenarlı komşusunun yönünü alır; "Normali çevir"
+  bağlı bütün yamaları birlikte çevirir. Kesin yüzey değişmez.
 """
 
 import json
@@ -143,6 +146,9 @@ def write_mesh(obj, surf):
     pts, nrm = surf.mesh(nu, nv)
     verts = (pts / k).reshape(-1, 3)
     quads = grid_quads(nu, nv)
+    if data(obj).get("flip"):
+        nrm = -nrm
+        quads = quads[:, ::-1]
     me = obj.data
     me.clear_geometry()
     me.vertices.add(len(verts))
@@ -189,11 +195,81 @@ def store_result(obj, names, res, msgs, curves=None):
     obj[store.REV] = int(obj.get(store.REV, 0)) + 1
 
 
+def _patches(obj):
+    """Ortak kenarlı komşular: [(komşu obje, bu kenar, komşu kenarı)]."""
+    d = data(obj)
+    if not d.get("nurbs") or not d.get("sides"):
+        return []
+    out = []
+    for o in bpy.data.objects:
+        if o == obj or not is_surface(o):
+            continue
+        d2 = data(o)
+        if d2.get("nurbs") and d2.get("sides"):
+            out += [(o, sa, sb) for sa, sb in analysis.shared_sides(d["sides"], d2["sides"])]
+    return out
+
+
+def _set_flip(obj, flip):
+    d = data(obj)
+    if bool(d.get("flip")) == flip:
+        return
+    d["flip"] = flip
+    obj[KEY] = json.dumps(d)
+    if d.get("nurbs"):
+        write_mesh(obj, S.TensorSurface.from_dict(d["nurbs"]))
+    obj[store.REV] = int(obj.get(store.REV, 0)) + 1
+
+
+def _align(obj, o, sa, sb):
+    """`o` yamasının yönünü ortak kenarda `obj`ninkine uydurur."""
+    A = S.TensorSurface.from_dict(data(obj)["nurbs"])
+    B = S.TensorSurface.from_dict(data(o)["nurbs"])
+    same = analysis.normals_agree(A, sa, B, sb)
+    _set_flip(o, bool(data(obj).get("flip")) != (not same))
+
+
+def facing_mismatch(obj):
+    """Ortak kenarda yönü ters görünen komşular (ad listesi)."""
+    out = []
+    A = S.TensorSurface.from_dict(data(obj)["nurbs"]) if data(obj).get("nurbs") else None
+    for o, sa, sb in _patches(obj):
+        B = S.TensorSurface.from_dict(data(o)["nurbs"])
+        same = analysis.normals_agree(A, sa, B, sb)
+        if bool(data(obj).get("flip")) != bool(data(o).get("flip")) and same or \
+                bool(data(obj).get("flip")) == bool(data(o).get("flip")) and not same:
+            out.append(o.name)
+    return out
+
+
+def orient_like_neighbours(obj):
+    """Yeni yama: ortak kenarlı ilk komşunun yönünü alır (komşu yoksa değişmez)."""
+    for o, sa, sb in _patches(obj):
+        _align(o, obj, sb, sa)
+        return
+
+
+def flip_connected(obj):
+    """Yamayı ters çevirir; ortak kenarla ona bağlı bütün yamaları da ona uydurur (tutarlı yön).
+    Dönüş: dokunulan yama sayısı."""
+    _set_flip(obj, not data(obj).get("flip"))
+    todo, seen = [obj], {obj.name}
+    while todo:
+        o = todo.pop()
+        for n, sa, sb in _patches(o):
+            if n.name not in seen:
+                seen.add(n.name)
+                _align(o, n, sa, sb)
+                todo.append(n)
+    return len(seen)
+
+
 def new_surface(context, names, res, curves=None):
     me = bpy.data.meshes.new("Yüzey")
     obj = bpy.data.objects.new("Yüzey", me)
     context.collection.objects.link(obj)
     store_result(obj, names, res, [], curves)
+    orient_like_neighbours(obj)
     for o in context.selected_objects:
         o.select_set(False)
     obj.select_set(True)
@@ -315,6 +391,25 @@ class CRAFTCAD_OT_surface_match(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class CRAFTCAD_OT_surface_flip(bpy.types.Operator):
+    bl_idname = "craftcad.surface_flip"
+    bl_label = "Normali Çevir"
+    bl_description = ("Yamanın ön / arka yüzünü değiştirir; ortak kenarla bağlı yamalar ona uydurulur "
+                      "(hepsi aynı yüze bakar). Yalnızca yöndür: kesin yüzey değişmez")
+    bl_options = {"REGISTER", "UNDO"}
+
+    @classmethod
+    def poll(cls, context):
+        return is_surface(context.active_object)
+
+    def execute(self, context):
+        n = flip_connected(context.active_object)
+        from . import surfview
+        surfview._batches.clear()
+        self.report({"INFO"}, f"{n} yama çevrildi")
+        return {"FINISHED"}
+
+
 EXAMPLE_U = [((-60, -40, 0), (0, -40, 15), (60, -40, 0)),
              ((-60, 0, 10), (0, 0, 35), (60, 0, 10)),
              ((-60, 40, 0), (0, 40, 15), (60, 40, 0))]
@@ -397,7 +492,13 @@ class CRAFTCAD_PT_surface(bpy.types.Panel):
             box.label(text="Durum: kurulamadı (eski geometri)", icon="ERROR")
             for m in d.get("messages", [])[:6]:
                 box.label(text=m, icon="CANCEL")
-        box.operator("craftcad.surface_rebuild", icon="FILE_REFRESH")
+        row = box.row(align=True)
+        row.operator("craftcad.surface_rebuild", icon="FILE_REFRESH")
+        row.operator("craftcad.surface_flip", icon="NORMALS_FACE")
+        bad = facing_mismatch(obj) if d.get("nurbs") else []
+        if bad:
+            box.label(text="Yüzü ters bakıyor: " + ", ".join(bad) + " (Normali çevir düzeltir)",
+                      icon="ERROR")
         if d.get("nurbs"):
             nu, nv = resolution(obj, S.TensorSurface.from_dict(d["nurbs"]))
             row = box.row()
@@ -447,6 +548,7 @@ classes = (
     CRAFTCAD_OT_surface_network,
     CRAFTCAD_OT_surface_rebuild,
     CRAFTCAD_OT_surface_match,
+    CRAFTCAD_OT_surface_flip,
     CRAFTCAD_OT_example_network,
     CRAFTCAD_PT_surface,
 )

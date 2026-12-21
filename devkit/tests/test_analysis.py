@@ -257,3 +257,16 @@ def test_tangent_plane_enables_g1_match():
     B = attempt()
     assert B.ok, B.message
     assert B.report["match"][0]["angle"] <= match.ANG_TOL
+
+
+def test_normals_agree_on_shared_edge():
+    """0.3.18: ortak kenarda iki yamanın normal yönü (görüntüde ters yüz uyarısı için)."""
+    A = patch(f0, 0.0, 50.0)
+    t = surface.greville(BEZ, 3)
+    xs, ys = 100.0 - 50.0 * t, 40.0 * t                     # B ters yönlü: normali ters
+    X, Y = np.meshgrid(xs, ys, indexing="ij")
+    G = np.stack([X, Y, f0(X, Y)], axis=-1)
+    B = surface.TensorSurface(surface._interp2(G, BEZ, 3, t, BEZ, 3, t), BEZ, 3, BEZ, 3)
+    assert not analysis.normals_agree(A, "u1", B, "u1")
+    C = patch(f0, 50.0, 100.0)
+    assert analysis.normals_agree(A, "u1", C, "u0")
