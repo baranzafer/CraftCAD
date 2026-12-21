@@ -34,7 +34,7 @@ TOOLS = {
     "MIDPOINT": ("Orta nokta", "M"),
     "FIX": ("Sabitle", "F"),
     "CONS": ("Yardımcı geometri", "Y"),
-    "JUNCTION": ("Birleşim sürekliliği (G0 / G1 / G2)", "J"),
+    "JUNCTION": ("Birleşim (G0 / G1 / G2 · ortak teğet düzlem)", "J"),
     "AXIS": ("Eksene paralel", "H"),
     "ONPLANE": ("Düzlem üstünde", "Q"),
 }
@@ -1008,8 +1008,11 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
         pid = self.hover[1]
         ends = [e for e in self.sk.entities if pid in self.sk.end_points(e)
                 and not self.sk.entities[e].get("cons")]
+        if len(ends) > 2 and self.dim3:
+            return self.toggle_tangent_plane(pid)
         if len(ends) != 2:
-            self.say("Birleşim: tam iki eğrinin buluştuğu bir düğüm seçin", True)
+            self.say("Birleşim: iki eğrinin (3B'de iki ya da daha çok eğrinin) buluştuğu bir "
+                     "düğüm seçin", True)
             return True
         a, b = ends
         cur = solver.junction_level(self.sk, a, b)
@@ -1021,6 +1024,22 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
                 self.commit("Birleşim: " + ("bildirim yok" if nxt is None else LEVELS[nxt]))
                 return True
         self.say(r.message, True)
+        return True
+
+    def toggle_tangent_plane(self, pid):
+        """3+ eğrinin düğümü: ortak teğet düzlem kısıtını açar / kapatır (yamalar arası G1 için)."""
+        cur = [cid for cid, c in self.sk.constraints.items()
+               if c["type"] == "tangent_plane" and c["refs"] == [pid]]
+        if cur:
+            for cid in cur:
+                del self.sk.constraints[cid]
+            self.commit("Ortak teğet düzlem kaldırıldı")
+            return True
+        r = solver.try_add(self.sk, "tangent_plane", [pid])
+        if not r.ok:
+            self.say(r.message, True)
+            return True
+        self.commit("Ortak teğet düzlem: düğümdeki eğrilerin teğetleri tek düzlemde")
         return True
 
     def click_spline(self):

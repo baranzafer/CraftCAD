@@ -175,3 +175,85 @@ def test_partial_chain_cut_at_patch_boundary():
     # kesik seçilmeden zincir parçası tek başına kenar olamaz
     net, issues = network.check(srcs, only={("T", e) for e in (t1, b1, left)})
     assert net is None
+
+
+def _tangents_at(s, pid):
+    from craftcad.core import constraints3d as C3, constraints as C
+    lay = solver.Layout(s)
+    v = C.View(s, lay, lay.pack(s))
+    return [C3.unit(C3.end_derivs(v, g[0], pid)[0]) for g in C3.plane_groups(s, pid)]
+
+
+def test_tangent_plane_constraint():
+    """0.3.17: düğümde biten eğrilerin teğetleri tek düzlemde; G1 bağlı eğriler tek yön sayılır."""
+    s = Sketch(dim=3)
+    o = s.add_point(0, 0, 0)
+    a = s.add_spline([o, s.add_point(30, 2, 6), s.add_point(60, 0, 4)], "fitspline")
+    b = s.add_spline([o, s.add_point(-2, 30, -5), s.add_point(0, 60, 3)], "fitspline")
+    c = s.add_spline([o, s.add_point(-25, -25, 9), s.add_point(-50, -50, 2)], "fitspline")
+    T = _tangents_at(s, o)
+    assert abs(np.dot(np.cross(T[0], T[1]), T[2])) > 0.05        # başta düzlemde değil
+    r = solver.try_add(s, "tangent_plane", [o])
+    assert r.ok, r.message
+    T = _tangents_at(s, o)
+    assert abs(np.dot(np.cross(T[0], T[1]), T[2])) < 1e-8
+    # aynı kısıt ikinci kez gereksiz
+    assert solver.try_add(s, "tangent_plane", [o]).status == "redundant"
+
+    # iki yön (ikinci eğri G1 ile birincinin devamı) yetmez
+    t = Sketch(dim=3)
+    m = t.add_point(0, 0, 0)
+    e1 = t.add_spline([t.add_point(-60, 0, 0), t.add_point(-30, 1, 3), m], "fitspline")
+    e2 = t.add_spline([m, t.add_point(30, -1, 2), t.add_point(60, 0, 0)], "fitspline")
+    assert solver.set_junction(t, e1, e2, 1).ok
+    e3 = t.add_spline([m, t.add_point(2, 30, 8), t.add_point(0, 60, 5)], "fitspline")
+    assert solver.try_add(t, "tangent_plane", [m]).status == "invalid"
+    # dördüncü yön: G1 çifti tek yön → 3 yön, 1 satır
+    t.add_spline([m, t.add_point(-3, -30, 9), t.add_point(0, -60, 4)], "fitspline")
+    r = solver.try_add(t, "tangent_plane", [m])
+    assert r.ok, r.message
+    T = _tangents_at(t, m)
+    assert len(T) == 3 and abs(np.dot(np.cross(T[0], T[1]), T[2])) < 1e-8
+    del e3
+
+
+def test_tangent_plane_enables_g1_match():
+    """Komşu yamalar: ortak kenarın ucunda üç yön buluşuyor; ortak teğet düzlem olmadan G1
+    uydurması N15 ile reddedilir, kısıtla kurulur."""
+    from craftcad.core import match
+    s = Sketch(dim=3)
+    P = {}
+
+    def pt(q):
+        if q not in P:
+            P[q] = s.add_point(*q)
+        return P[q]
+
+    def fit(*qs):
+        return s.add_spline([pt(q) for q in qs], "fitspline")
+
+    t1 = fit((0, 60, 0), (50, 62, 6), (100, 60, 0))
+    t2 = fit((100, 60, 0), (150, 58, -6), (200, 60, 0))
+    assert solver.set_junction(s, t1, t2, 1).ok
+    b1 = fit((0, 0, 0), (50, 0, 12), (100, 0, 0))               # alt kenarlar bağımsız: köşe
+    b2 = fit((100, 0, 0), (150, 0, 2), (200, 0, 0))
+    left = fit((0, 0, 0), (0, 30, 4), (0, 60, 0))
+    cut = fit((100, 0, 0), (100, 30, 2), (100, 60, 0))
+    right = fit((200, 0, 0), (200, 30, 4), (200, 60, 0))
+    s.finished = True
+
+    def attempt():
+        srcs = [("T", s, I4)]
+        A = surface.gordon(network.check(srcs, only={("T", e) for e in (t1, b1, left, cut)})[0])
+        net = network.check(srcs, only={("T", e) for e in (t2, b2, right, cut)})[0]
+        B = surface.gordon(net)
+        (sb, sa), = analysis.shared_sides(B.sides, A.sides)
+        match.match(B, [match.Cond(sb, A.surface, sa, 1, "A")])
+        return B
+
+    B = attempt()
+    assert not B.ok and "N15" in B.message
+    assert solver.try_add(s, "tangent_plane", [P[(100, 0, 0)]]).ok
+    B = attempt()
+    assert B.ok, B.message
+    assert B.report["match"][0]["angle"] <= match.ANG_TOL

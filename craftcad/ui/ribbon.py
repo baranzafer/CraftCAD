@@ -35,7 +35,8 @@ BUTTONS = {
     "MIDPOINT": (None, "SNAP_MIDPOINT", "Düğümü çizginin orta noktasına bağlar"),
     "FIX": (None, "PINNED", "Düğümü yerine sabitler"),
     "ONPLANE": (None, "SNAP_FACE", "3B düğümü çalışma düzleminin üstünde tutar"),
-    "JUNCTION": (None, "AUTOMERGE_ON", "Düğümdeki birleşimin sürekliliğini seçer: G0 / G1 / G2"),
+    "JUNCTION": (None, "AUTOMERGE_ON", "Düğümdeki birleşimin sürekliliğini seçer: G0 / G1 / G2. "
+                 "3B'de üç ya da daha çok eğrinin düğümünde ortak teğet düzlemi açar / kapatır (yamalar arası G1 için)"),
 }
 CREATE = ("LINE", "CIRCLE", "ARC", "SPLINE", "FITSPLINE")
 MODIFY = ("SELECT", "CONS")

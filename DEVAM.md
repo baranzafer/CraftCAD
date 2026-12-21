@@ -6,7 +6,7 @@ Bu dosya, Claude ile yürütülen geliştirme sohbetinin devir notudur. Başka b
 > `baranzafer/CraftCAD` deposundaki `DEVAM.md`, `DEGISIKLIKLER.md` ve `TASARIM.md`'yi oku ve
 > kaldığımız yerden devam et.
 
-Son durum: **0.3.16** (2026-12-21): Edges aracında tık tek parça, Alt+tık bütün zincir (kullanıcı tamponu dört yamaya bölüyor). 0.3.15: varsayılan tema kullanıcının ayarları; şerit teması, sağ tık "Tema panelinde bul", CR düğmesi üst çubukta. 0.3.9: commit `882e91e`.
+Son durum: **0.3.17** (2026-12-21): düğümde ortak teğet düzlem kısıtı (J ile 3+ eğrili düğüm) — çok yamalı köşelerde yamalar arası G1. 0.3.16: Edges aracında tık tek parça, Alt+tık zincir. 0.3.15: varsayılan tema kullanıcının ayarları. 0.3.9: commit `882e91e`.
 
 ## Çalışma kuralları (kullanıcının kalıcı istekleri)
 
@@ -104,7 +104,8 @@ Son durum: **0.3.16** (2026-12-21): Edges aracında tık tek parça, Alt+tık b�
 
 ## Bekleyenler
 
-0. **Kullanıcının 0.3.16 testi:** tampon (tipo) taslağı: 7 kenarlı döngü üç kesikle (n34→n4, n4→n7, n34→n21) dört Coons yamasına bölündü; çekirdekte dördü de kuruluyor. Edges aracında tek parça seçimiyle yamaları kurması ve ardından Uyum ile G1 bekleniyor.
+0. **Kullanıcının 0.3.17 testi (tampon / tipo):** 7 kenarlı döngü üç kesikle (n34→n4, n4→n7, n34→n21) dört Coons yamasına bölündü, kullanıcı yamaları kurdu. Sıradaki: J ile n4, n34, n21'e ortak teğet düzlem → Finish → Üst, Sağ, Sol yamalarında Orta'ya G1 (Orta serbest). Çekirdekte üçü de G1 tutuyor.
+   - Açık: çok yamalı köşede **G2** için eğrilik koşulu yok (N15 G2'yi reddeder). Kullanıcı isterse sonraki adım.
 1. **Kullanıcının 0.3.15 testi:** üst bant yüksekliği, sağ tıkla tek ikon, üst çubuktaki CR düğmesi (`TOPBAR_HT_upper_bar`'a eklenir, logo PNG'si `bpy.utils.previews` ile), sağ tık menüsü, İngilizce adlar. Kullanıcı tasarımı oturtmadan başka
    işe geçmek istemiyor.
 2. **2B/3B birleşmesi:** önerildi, **onay bekliyor**.

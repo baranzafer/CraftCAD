@@ -29,6 +29,7 @@ TYPES = {
     "sharp":         ("Keskin (G0)", "EE", False),
     "along_axis":    ("Eksene paralel", "L", True),
     "on_plane":      ("Düzlem üstünde", "P", True),
+    "tangent_plane": ("Ortak teğet düzlem", "P", False),
     "ext_point":     ("Dış düğüme bağlı", "P", True),
     "ext_on":        ("Dış eğri üzerinde", "P", False),
     "distance":      ("Mesafe", "PP", True),
@@ -251,6 +252,12 @@ def depends(sketch, layout, con):
             i = layout.point[pid]
             idx.extend(range(i, i + layout.dim))
 
+    if con["type"] == "tangent_plane":          # düğümde biten bütün eğrilerin noktaları
+        pid = con["refs"][0]
+        for eid, e in sketch.entities.items():
+            if e.get("p") and pid in (e["p"][0], e["p"][-1]):
+                for p in sketch.entity_points(eid):
+                    add_point(p)
     for r in con["refs"]:
         if r in sketch.points:
             add_point(r)
@@ -266,7 +273,8 @@ def check_refs(sketch, ctype, refs):
     """Başvuruların kısıt türüne uyup uymadığını söyler; uymuyorsa Türkçe hata metni döner."""
     if ctype not in TYPES:
         return f"bilinmeyen kısıt: {ctype}"
-    if sketch.dim == 2 and ctype in ("along_axis", "on_plane", "ext_point", "ext_on"):
+    if sketch.dim == 2 and ctype in ("along_axis", "on_plane", "ext_point", "ext_on",
+                                         "tangent_plane"):
         return f"{label(ctype)} yalnızca 3B taslakta kullanılır"
     want = TYPES[ctype][1]
     if len(refs) != len(want):

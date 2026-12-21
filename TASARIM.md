@@ -71,7 +71,11 @@ kenar sayan öneri yoktur.
 
 N15 (komşuya uydurma, 0.3.0): bir yamanın kenarı komşusuna G1 / G2 ile uydurulacaksa kenarı kesen
 ağ eğrileri düğümde komşuya zaten teğettir (G2'de eğriliği de uyar). Bu, çizimde devam eğrisiyle
-G1 / G2 bildirilerek sağlanır. Uydurma (`core/match.py`) ağ eğrilerinde sıfır olan bir şerit
+G1 / G2 bildirilerek sağlanır. Üç ve daha çok yönün buluştuğu düğümde (ör. üç yamanın köşesi)
+G1 için **ortak teğet düzlem** kısıtı (0.3.17) verilir: düğümde biten bütün eğrilerin uç teğetleri
+tek düzlemde olur (G1 / G2 bağlı eğriler tek yön sayılır; artık: birim teğetlerin karma çarpımı).
+Kısıt eğrilerin kendisine konur, mesh'e değil; yüzey yine kesin eğrilerden kurulur. Bu düğümlerde
+G2 uydurması ayrıca eğrilik koşulu ister; henüz yok. Uydurma (`core/match.py`) ağ eğrilerinde sıfır olan bir şerit
 düzeltmesidir; yüzey eğriden asla sapmaz.
 
 ## 3. Kısıt çözücü
@@ -121,6 +125,7 @@ uzaklığı "Sapma" analiziyle renkle ve sayıyla gösterilir; bilgi verir, kap�
 | **0.2.0** | Eğri seçerek yüzey; zebra, Gauss / ortalama eğrilik; yamalar arası kenar sürekliliği ölçümü | Ortak kenarın G0 / G1 / G2'si sayıyla ve renkle |
 | **0.2.1–0.2.6** | Taslak araçları araç satırında; düğüm taşıma gizmosu (eksen okları, düzlem kutusu); görünür araç durumu ve sonraki tık ipucu | Hangi aracın seçili olduğu ve sonraki tıkın ne yapacağı her an görünür; şerit tıkı çizime geçmez |
 | **0.3.0** | Yamalar arası G1 / G2'yi kurma (komşu yamaya teğet / eğrilik koşullu Gordon) | Ortak kenar G2, zebra kırılmadan |
+| **0.3.17** | Düğümde ortak teğet düzlem kısıtı (3+ eğri): çok yamalı köşelerde yamalar arası G1 | Tampon örneğinde üç ortak kenar G1, açı < 0,01° |
 | **0.3.7** | Referans mesh (retopoloji): yüzeye yakalama, izdüşüm + kesin spline oturtma, yüzeyin referanstan sapması | Mesh geometriye girmez; sapma mm olarak raporlanır |
 | **0.3.8–0.3.9** | CraftCAD şeridi: kullanıcının Figma tasarımı, SVG'den birebir (kendi rasterleyici + IBM Plex dış hatları) | Draw sekmesi Figma çıktısıyla piksel karşılaştırmasında aynı |
 | **0.3.10** | Şerit teması: ölçüler, yazılar, boşluklar, ikonlar (SVG), renkler Blender'dan; varsayılanı Figma | Tema boşken Figma'yla piksel piksel aynı |

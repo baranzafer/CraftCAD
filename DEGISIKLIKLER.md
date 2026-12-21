@@ -1,5 +1,24 @@
 # Değişiklikler
 
+## 0.3.17 — Düğümde ortak teğet düzlem: yamalar arası G1 çok yamalı köşelerde de
+
+- **Yeni kısıt: Ortak teğet düzlem** (yalnız 3B taslak). Düğümde biten bütün eğrilerin uç
+  teğetlerini tek düzleme oturtur; düzlemin yönünü çözücü bulur.
+  - **Junction (J)** aracıyla üç ya da daha çok eğrinin buluştuğu düğüme tıklayın: kısıt açılır,
+    yeniden tıklayınca kapanır. İki eğrili düğümde J eskisi gibi G0 / G1 / G2 seçer.
+  - G1 / G2 ile bağlı eğriler (ör. teğet devam eden bir sınır) tek yön sayılır. En az üç ayrı yön
+    gerekir.
+  - Düğümün yanında "TD" etiketi görünür.
+- **Neden:** üç yamanın buluştuğu köşede kesen eğri komşu yamanın teğet düzleminde değilse
+  komşuya G1 uydurma N15 ile reddediliyordu. Mesajda önerilen "G1 bildirin" orada yanlış yöndü:
+  yamanın köşesini kapatırdı. N15 mesajı artık bu kısıtı da söylüyor.
+- **Kesinlik:** kısıt eğrilerin kendisine konur; mesh'le bağ kurulmaz, yüzey yine kesin
+  eğrilerden kurulur. Eğrilerin uç yönleri biraz döner, ağ eğrileri ona göre kayar.
+- Kullanıcının tampon taslağında n4, n34 ve n21'e kısıt verilince (düğümler en çok 1,07 mm
+  kaydı) Üst, Sağ ve Sol yamaları Orta'ya G1 uyuyor: açı 0,009°, 0,002° ve 0,002°.
+- **Sınır:** bu düğümlerde G2 uydurması ayrıca eğrilik koşulu ister; henüz yok (N15 G2 için
+  reddeder).
+
 ## 0.3.16 — Kenarlardan yüzey: tık tek parçayı seçer
 
 - **Surface › Edges** (eğri seçerek yüzey) aracında:

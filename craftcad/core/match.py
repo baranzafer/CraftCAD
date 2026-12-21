@@ -190,7 +190,8 @@ def node_issues(T, along, A, aside, level):
     for k in range(len(along)):
         if ang[k] > ANG_TOL:
             out.append((e.pts[k], f"kesen eğri komşu yamaya teğet değil ({ang[k]:.3g}°): "
-                                  "düğümde G1 bildirin"))
+                                  "düğümde G1 bildirin (iki eğri) ya da J ile ortak teğet "
+                                  "düzlem verin (üç ve daha çok eğri)"))
         elif level == 2 and bad2[k]:
             out.append((e.pts[k], f"kesen eğrinin eğriliği komşu yamaya uymuyor "
                                   f"(%{100 * rel[k]:.3g}): düğümde G2 bildirin"))

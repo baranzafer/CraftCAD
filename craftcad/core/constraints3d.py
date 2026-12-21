@@ -8,6 +8,11 @@ Dış bağlar:
 - ext_point: düğüm başka bir taslağın düğümüne bağlı; `value` o düğümün bu taslaktaki konumu.
 - ext_on: düğüm başka bir taslağın eğrisi üzerinde; `curve` o eğrinin bu taslaktaki tanımı.
   İkisini de arayüz, kaynak taslak değiştikçe günceller (`src`: [obje adı, kimlik]).
+
+Ortak teğet düzlem (tangent_plane): düğümde biten bütün (yardımcı olmayan) eğrilerin uç
+teğetleri tek bir düzlemdedir. Düzlemin yönü serbesttir; çözücü bulur. Yüzey yamaları bu
+düğümde komşu yamaya G1 uydurulacaksa gerekir (core.match, N15). G1 / G2 bildirilmiş eğriler
+zaten aynı doğrultudadır: tek yön sayılır, artık satırı yön sayısı − 2 olur.
 """
 
 import math
@@ -65,6 +70,49 @@ def junction(v, a, b, pid, g2):
         kb = nurbs.curvature_vector(b1, b2)
         rows += [G2_SCALE * r for r in _off_dir(ua, sub(ka, kb))]
     return rows
+
+
+def plane_groups(sk, pid):
+    """Düğümde biten yardımcı olmayan eğriler, G1 / G2 bildirimiyle aynı doğrultuya bağlananlar
+    tek grupta: [[öğe, ...], ...] (sıralı)."""
+    ends = sorted(e for e, ent in sk.entities.items()
+                  if not ent.get("cons") and ent.get("p") and pid in (ent["p"][0], ent["p"][-1])
+                  and ent["p"][0] != ent["p"][-1])
+    parent = {e: e for e in ends}
+
+    def root(e):
+        while parent[e] != e:
+            e = parent[e]
+        return e
+
+    for c in sk.constraints.values():
+        if c["type"] in ("tangent", "curvature") and len(c["refs"]) == 2 and \
+                all(r in parent for r in c["refs"]) and sk.shared_end(*c["refs"]) == pid:
+            a, b = (root(r) for r in c["refs"])
+            parent[max(a, b)] = min(a, b)
+    groups = {}
+    for e in ends:
+        groups.setdefault(root(e), []).append(e)
+    return [groups[k] for k in sorted(groups)]
+
+
+def tangent_plane(v, pid):
+    """Yön grupları ≥ 3 ise artıklar: det(t_a, t_b, t_k) (birim teğetlerin karma çarpımı).
+    Üç yönde tek satır, seçimden bağımsız; daha çoğunda (a, b) en dik iki yöndür."""
+    groups = plane_groups(v.sk, pid)
+    if len(groups) < 3:
+        return []
+    ts = [unit(end_derivs(v, g[0], pid)[0]) for g in groups]
+    if len(ts) == 3:
+        return [nurbs.dot(nurbs.cross3(ts[0], ts[1]), ts[2])]
+    best, pair = -1.0, (0, 1)
+    for i in range(len(ts)):
+        for j in range(i + 1, len(ts)):
+            w = nurbs.norm(nurbs.cross3(ts[i], ts[j]))
+            if w > best + 1e-6:
+                best, pair = w, (i, j)
+    n = nurbs.cross3(ts[pair[0]], ts[pair[1]])
+    return [nurbs.dot(n, t) for k, t in enumerate(ts) if k not in pair]
 
 
 def closest_on(curve_def, p):
@@ -144,17 +192,24 @@ def residual(v, con):
     if t in ("tangent", "curvature"):
         a, b = refs
         return junction(v, a, b, sk.shared_end(a, b), t == "curvature")
+    if t == "tangent_plane":
+        return tangent_plane(v, refs[0])
     raise ValueError(f"3B taslakta desteklenmeyen kısıt: {t}")
 
 
 ALLOWED = {"sharp", "fix", "ext_point", "ext_on", "distance", "length", "along_axis",
            "on_plane", "parallel", "perpendicular", "equal", "midpoint", "point_on",
-           "tangent", "curvature"}
+           "tangent", "curvature", "tangent_plane"}
 
 
 def check_refs(sketch, ctype, refs):
     if ctype not in ALLOWED:
         return "Bu kısıt 3B taslakta yok"
+    if ctype == "tangent_plane":
+        if len(plane_groups(sketch, refs[0])) < 3:
+            return ("Ortak teğet düzlem: düğümde en az üç ayrı doğrultuda eğri bitmeli "
+                    "(iki eğri için G1 / G2 kullanın)")
+        return None
     if ctype in ("tangent", "curvature", "sharp"):
         if len(refs) != 2 or refs[0] == refs[1]:
             return "İki farklı öğe seçin"

@@ -39,7 +39,7 @@ GLYPHS = {
     "horizontal": "Y", "vertical": "D", "parallel": "//", "perpendicular": "⊥",
     "equal": "=", "tangent": "G1", "curvature": "G2", "sharp": "G0", "point_on": "o",
     "midpoint": "M", "fix": "S", "along_axis": "∥", "on_plane": "Dz", "ext_point": "@",
-    "ext_on": "@~",
+    "ext_on": "@~", "tangent_plane": "TD",
 }
 
 _handles = []
