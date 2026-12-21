@@ -1,5 +1,20 @@
 # Değişiklikler
 
+## 0.3.12 — İngilizce arayüz adları, Finish / Dismis solda, sekme yazısı konumu
+
+- **Arayüz adları İngilizce:** tema paneli (bölümler, ayar adları, düğmeler), sağ tık menüsü
+  ("Find in Theme Panel"), ipuçlarının başlık satırı (ör. "Surface from Edges") ve grup
+  başlıkları (Draw / **Tools** / **Constraints**; Create, Edit, Analysis, Reference, Boolean,
+  Sketch View, Interface, Theme). Açıklama metinleri (ipucunun alt satırları, Blender'daki fare
+  üstü açıklamalar) Türkçe kaldı.
+- **Finish ve Dismis Select'in yanında** (ilk bölümde); en sağdaki bölüm ve ayracı kalktı, şerit
+  kısaldı. Layout & Spacing › "Finish / Dismiss next to Select" kapatılınca Figma'daki yerlerine döner.
+- **Sekme yazısının kutu içindeki konumu:** Tabs & Group Titles › "Tab Label X / Y in Box". Yazı
+  kayar, kutu yerinde kalır (üst boşluk buradan). Sağ tık › Tab Labels / Tab Box'ta da var.
+- **"Show All Buttons Enabled"** kutucuğu (tema panelinin ve "Find in Theme Panel" bölümünün
+  üstünde): tasarlarken soluk (kullanılamaz) düğmeler etkin görünüşüyle çizilir. Yalnız
+  görünüştür, tema dosyasına yazılmaz.
+
 ## 0.3.11 — "Tema panelinde bul" (sağ tık) ve sabit şerit boyu
 
 - **Şeritte sağ tık → "Tema panelinde bul":** şeridin neresine sağ tıklanırsa orayı değiştiren

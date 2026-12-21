@@ -130,6 +130,7 @@ def _slots(bar, tab="DRAW"):
 def test_default_layout_is_figma():
     bar, T = _bar()
     _fresh(T)
+    T.THEME.set("finish_left", False)           # Figma'daki gibi en sağda
     d = bar.art.design()
     items = bar.draw_items()
     sl = _slots(bar)
@@ -145,11 +146,25 @@ def test_default_layout_is_figma():
     lay = bar.tab_layout("DRAW")
     assert np.allclose(lay.seps, [x + (extra if x > cut else 0) for x in d.seps])
     assert abs(bar.ribbon_width() - (d.W + extra)) < 1e-6
+    _fresh(T)
+
+
+def test_finish_next_to_select():
+    bar, T = _bar()
+    _fresh(T)
+    sl = _slots(bar)
+    sel, fin, dis, line = sl["SELECT"], sl["finish"], sl["dismiss"], sl["LINE"]
+    assert abs(fin.x - (sel.x + 43)) < 1e-6 and abs(dis.x - (fin.x + 43)) < 1e-6 and fin.y == sel.y
+    lay = bar.tab_layout("DRAW")
+    assert len(lay.seps) == 3                  # son bölüm ve ayracı kalktı
+    assert abs(lay.seps[0] - (dis.x + 38 + 9)) < 1e-6 and abs(line.x - (lay.seps[0] + 13)) < 1e-6
+    assert max(s.x + s.w for s in sl.values()) + 41 == bar.ribbon_width()
 
 
 def test_layout_follows_theme():
     bar, T = _bar()
     _fresh(T)
+    T.THEME.set("finish_left", False)
     try:
         base = _slots(bar)
         T.THEME.set("big_gap", 8)               # +3
@@ -165,7 +180,9 @@ def test_layout_follows_theme():
         assert abs(sl["delete"].y - base["delete"].y - 2) < 1e-6
         # düzgün ızgara: Figma düzeltmeleri kapalı
         T.THEME.reset()
+        T.THEME.set("finish_left", False)
         T.THEME.set("figma_exact", False)
+        T.THEME.set("finish_left", False)
         sl = _slots(bar)
         xs = sorted(s.x for s in sl.values() if s.kind == "small")[::2]
         assert np.allclose(np.diff(xs), 50)
@@ -239,3 +256,23 @@ def test_context_targets():
     finally:
         art._texture, art.blit = art_tex, art_blit
         bar.LAYOUTS.clear()
+
+
+def test_tab_label_offset_and_all_on():
+    bar, T = _bar()
+    _fresh(T)
+    art = bar.art
+    try:
+        b0 = art.bbox(bar._tab_label("SURFACE", False))
+        T.THEME.set("tab_label_dy", 2.5)
+        T.THEME.set("tab_label_dx", -1)
+        b1 = art.bbox(bar._tab_label("SURFACE", False))
+        assert abs(b1[1] - b0[1] - 2.5) < 1e-6 and abs(b1[0] - b0[0] + 1) < 1e-6
+        assert abs(art.bbox(bar._tab_label("DRAW", True))[1] - art.bbox(bar.art.design().tab_labels["DRAW"])[1] - 2.5) < 1e-6
+        rect = bar._find("rect")                       # henüz olmayan: kullanılamaz
+        assert bar._state(None, rect) == "off"
+        bar.STATE["all_on"] = True
+        assert bar._state(None, rect) != "off"
+    finally:
+        bar.STATE["all_on"] = False
+        _fresh(T)

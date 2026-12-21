@@ -96,6 +96,10 @@ def main():
         write_png(os.path.join(OUT, f"bar_{t}.png"), img, (1, 1, 1))
         print("yazıldı", t, img.shape)
     # Figma ile karşılaştırma (Draw): tasarımdaki gibi hepsi normal, Line seçili, Circle üstünde
+    # Figma'yla karşılaştırırken Finish / Dismis Figma'daki yerinde, başlıklar Figma'daki (Türkçe) yazıyla
+    bar.T.THEME.set("finish_left", False)
+    bar.DRAW_TITLES.clear()
+    bar.sync()
     bar._state = lambda region, it: {"LINE": "select", "circle": "hover"}.get(it.id, "normal")
     img = render("DRAW", hover=(1, "item", "circle"))
     root, w, h = svgr.load(os.path.join(art.DIR, "main-preview.svg"))

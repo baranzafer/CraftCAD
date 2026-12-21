@@ -85,8 +85,17 @@ def _prop(p, name_prefix=""):
                                    precision=2, **kw)
 
 
+def _all_on(self, context):
+    bar.STATE["all_on"] = self.show_all_enabled
+    draw.redraw_all()
+
+
 def _make_props():
     ann = {p.key: _prop(p) for p in T.PARAMS}
+    ann["show_all_enabled"] = bpy.props.BoolProperty(
+        name="Show All Buttons Enabled", default=False, update=_all_on,
+        description=("Tasarlarken kullanılamaz (soluk) düğmeleri de etkin görünüşüyle gösterir. Yalnız "
+                     "görünüştür: kullanılamayan düğme yine çalışmaz; tema dosyasına yazılmaz"))
     ann.update({"b_" + p.key: _prop(p) for p in T.BUTTON_PARAMS})
     return type("CraftCADThemeProps", (bpy.types.PropertyGroup,), {"__annotations__": ann})
 
@@ -179,7 +188,7 @@ def check_svg(text):
 # ---------------------------------------------------------------------------- operatörler
 class CRAFTCAD_OT_theme_edit(bpy.types.Operator):
     bl_idname = "craftcad.theme_edit"
-    bl_label = "Temayı Düzenle"
+    bl_label = "Edit Theme"
     bl_description = ("Şeridin tema düzenlemesini açar / kapatır. Açıkken şeritteki bir düğmeye "
                       "tıklamak onu seçer (çalıştırmaz); ayarlar N panelinde: CraftCAD › Tema")
 
@@ -200,11 +209,11 @@ class CRAFTCAD_OT_theme_edit(bpy.types.Operator):
 
 class CRAFTCAD_OT_theme_export(bpy.types.Operator, ExportHelper):
     bl_idname = "craftcad.theme_export"
-    bl_label = "Temayı Dışa Aktar"
+    bl_label = "Export Theme"
     bl_description = "Temayı .json dosyasına kaydeder (kullanıcı ikonları da içine yazılır)"
     filename_ext = ".json"
     filter_glob: bpy.props.StringProperty(default="*.json", options={"HIDDEN"})
-    with_icons: bpy.props.BoolProperty(name="İkonlarla birlikte", default=True,
+    with_icons: bpy.props.BoolProperty(name="Include Icons", default=True,
                                        description="İçe aktarılmış ikonlar da tema dosyasına yazılır")
 
     def invoke(self, context, event):
@@ -224,7 +233,7 @@ class CRAFTCAD_OT_theme_export(bpy.types.Operator, ExportHelper):
 
 class CRAFTCAD_OT_theme_import(bpy.types.Operator, ImportHelper):
     bl_idname = "craftcad.theme_import"
-    bl_label = "Temayı İçe Aktar"
+    bl_label = "Import Theme"
     bl_description = "Bir CraftCAD tema dosyasını (.json) yükler; içindeki ikonlar da gelir"
     filename_ext = ".json"
     filter_glob: bpy.props.StringProperty(default="*.json", options={"HIDDEN"})
@@ -246,11 +255,13 @@ class CRAFTCAD_OT_theme_import(bpy.types.Operator, ImportHelper):
 
 class CRAFTCAD_OT_theme_reset(bpy.types.Operator):
     bl_idname = "craftcad.theme_reset"
-    bl_label = "Temayı Sıfırla"
+    bl_label = "Reset Theme"
     bl_description = "Ayarları Figma tasarımındaki değerlere döndürür (içe aktarılan ikonlar kalır)"
     bl_options = {"INTERNAL"}
-    group: bpy.props.StringProperty(default="", description="Boş: hepsi; yoksa yalnız bu bölüm")
-    keys: bpy.props.StringProperty(default="", description="Virgülle ayrılmış: yalnız bu ayarlar")
+    group: bpy.props.StringProperty(default="", description="Boş: hepsi; yoksa yalnız bu bölüm",
+                                    options={"SKIP_SAVE"})
+    keys: bpy.props.StringProperty(default="", description="Virgülle ayrılmış: yalnız bu ayarlar",
+                                   options={"SKIP_SAVE"})
 
     def invoke(self, context, event):
         return context.window_manager.invoke_confirm(self, event)
@@ -269,7 +280,7 @@ class CRAFTCAD_OT_theme_reset(bpy.types.Operator):
 
 class CRAFTCAD_OT_theme_button_reset(bpy.types.Operator):
     bl_idname = "craftcad.theme_button_reset"
-    bl_label = "Düğme Ayarlarını Sıfırla"
+    bl_label = "Reset Button Settings"
     bl_description = "Seçili düğmenin ince ayarlarını siler (türün ayarları kalır)"
 
     @classmethod
@@ -285,7 +296,7 @@ class CRAFTCAD_OT_theme_button_reset(bpy.types.Operator):
 
 class CRAFTCAD_OT_icon_export(bpy.types.Operator, ExportHelper):
     bl_idname = "craftcad.icon_export"
-    bl_label = "İkonu Dışa Aktar (SVG)"
+    bl_label = "Export Icon (SVG)"
     bl_description = "Seçili düğmenin ikonunu SVG olarak kaydeder (Figma'da düzenleyip geri alabilirsiniz)"
     filename_ext = ".svg"
     filter_glob: bpy.props.StringProperty(default="*.svg", options={"HIDDEN"})
@@ -311,7 +322,7 @@ class CRAFTCAD_OT_icon_export(bpy.types.Operator, ExportHelper):
 
 class CRAFTCAD_OT_icon_import(bpy.types.Operator, ImportHelper):
     bl_idname = "craftcad.icon_import"
-    bl_label = "İkonu Değiştir (SVG)"
+    bl_label = "Replace Icon (SVG)"
     bl_description = ("Seçili düğmenin ikonunun yerine bir SVG koyar. Aynı ikonu kullanan bütün "
                       "düğmeler değişir; ikon kendi boyuyla, düğmedeki ikon yerine ortalanır")
     filename_ext = ".svg"
@@ -338,7 +349,7 @@ class CRAFTCAD_OT_icon_import(bpy.types.Operator, ImportHelper):
 
 class CRAFTCAD_OT_icon_revert(bpy.types.Operator):
     bl_idname = "craftcad.icon_revert"
-    bl_label = "Özgün İkona Dön"
+    bl_label = "Revert to Original Icon"
     bl_description = "İçe aktarılan ikonu siler; tasarımdaki ikon geri gelir"
 
     @classmethod
@@ -354,7 +365,7 @@ class CRAFTCAD_OT_icon_revert(bpy.types.Operator):
 
 class CRAFTCAD_OT_icons_export_all(bpy.types.Operator):
     bl_idname = "craftcad.icons_export_all"
-    bl_label = "Bütün İkonları Dışa Aktar"
+    bl_label = "Export All Icons"
     bl_description = "Şeritteki bütün ikonları bir klasöre SVG olarak yazar (adları aynı kalmalı)"
     directory: bpy.props.StringProperty(subtype="DIR_PATH")
 
@@ -375,7 +386,7 @@ class CRAFTCAD_OT_icons_export_all(bpy.types.Operator):
 
 class CRAFTCAD_OT_icons_import_folder(bpy.types.Operator):
     bl_idname = "craftcad.icons_import_folder"
-    bl_label = "Klasörden İkon İçe Aktar"
+    bl_label = "Import Icons from Folder"
     bl_description = ("Klasördeki SVG'lerden adı şeritteki bir ikonla aynı olanları yükler "
                       "(ör. line.svg Çizgi ikonunun yerine geçer)")
     directory: bpy.props.StringProperty(subtype="DIR_PATH")
@@ -414,7 +425,7 @@ class CRAFTCAD_OT_icons_import_folder(bpy.types.Operator):
 
 class CRAFTCAD_OT_icons_revert_all(bpy.types.Operator):
     bl_idname = "craftcad.icons_revert_all"
-    bl_label = "Bütün İkonları Özgüne Döndür"
+    bl_label = "Revert All Icons"
     bl_description = "İçe aktarılan bütün ikonları siler"
     bl_options = {"INTERNAL"}
 
@@ -430,7 +441,7 @@ class CRAFTCAD_OT_icons_revert_all(bpy.types.Operator):
 
 class CRAFTCAD_OT_theme_folder(bpy.types.Operator):
     bl_idname = "craftcad.theme_folder"
-    bl_label = "Tema Klasörünü Aç"
+    bl_label = "Open Theme Folder"
     bl_description = "Tema dosyasının ve içe aktarılan ikonların durduğu klasörü açar"
 
     def execute(self, context):
@@ -451,7 +462,7 @@ TARGET_ICONS = {"button": "RESTRICT_SELECT_OFF", "label": "FONT_DATA", "icon": "
 
 def target_title(t, it=None):
     if t == "button":
-        return f"Bu düğme: {it.title}" if it is not None else "Bu düğme"
+        return f"This Button: {it.title}" if it is not None else "This Button"
     return T.FOCUS[t][0]
 
 
@@ -483,7 +494,7 @@ def _reveal(context):
 
 class CRAFTCAD_OT_bar_context(bpy.types.Operator):
     bl_idname = "craftcad.bar_context"
-    bl_label = "Tema Panelinde Bul"
+    bl_label = "Find in Theme Panel"
     bl_description = "Şeritte sağ tıklanan yerin tema ayarlarını N panelinde açar"
     bl_options = {"INTERNAL"}
 
@@ -505,13 +516,13 @@ class CRAFTCAD_OT_bar_context(bpy.types.Operator):
                 op = lay.operator("craftcad.theme_focus", text=target_title(t, it), icon=target_icon(t))
                 op.target = t
                 op.button = bid or ""
-        context.window_manager.popup_menu(menu, title="Tema panelinde bul", icon="VIEWZOOM")
+        context.window_manager.popup_menu(menu, title="Find in Theme Panel", icon="VIEWZOOM")
         return {"FINISHED"}
 
 
 class CRAFTCAD_OT_theme_focus(bpy.types.Operator):
     bl_idname = "craftcad.theme_focus"
-    bl_label = "Tema Panelinde Bul"
+    bl_label = "Find in Theme Panel"
     bl_description = "Bu ayarları N panelinde (CraftCAD sekmesi) tek başına açar"
     bl_options = {"INTERNAL"}
     target: bpy.props.StringProperty()
@@ -535,7 +546,7 @@ class CRAFTCAD_OT_theme_focus(bpy.types.Operator):
 
 class CRAFTCAD_OT_theme_focus_clear(bpy.types.Operator):
     bl_idname = "craftcad.theme_focus_clear"
-    bl_label = "Bütün Tema Ayarları"
+    bl_label = "All Theme Settings"
     bl_description = "Odaklanmayı kapatır; tema panelinin tamamı görünür"
     bl_options = {"INTERNAL"}
 
@@ -553,7 +564,7 @@ class CRAFTCAD_PT_theme_focus(bpy.types.Panel):
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
     bl_category = "CraftCAD"
-    bl_label = "Tema panelinde bul"
+    bl_label = "Find in Theme Panel"
 
     @classmethod
     def poll(cls, context):
@@ -571,6 +582,7 @@ class CRAFTCAD_PT_theme_focus(bpy.types.Panel):
         row.alert = True
         row.label(text=target_title(t, it), icon=target_icon(t))
         row.operator("craftcad.theme_focus_clear", text="", icon="X")
+        lay.prop(props(context), "show_all_enabled")
         box = lay.box()
         if t == "button":
             draw_button(box, context)
@@ -580,11 +592,11 @@ class CRAFTCAD_PT_theme_focus(bpy.types.Panel):
             keys = T.FOCUS[t][1]
             for k in keys:
                 col.prop(pr, k)
-            op = box.operator("craftcad.theme_reset", text="Bunları sıfırla", icon="LOOP_BACK")
+            op = box.operator("craftcad.theme_reset", text="Reset These", icon="LOOP_BACK")
             op.keys = ",".join(keys)
             op.group = ""
         col = lay.column(align=True)
-        col.label(text="Başka bir yer: şeritte sağ tıklayın", icon="MOUSE_RMB")
+        col.label(text="Another spot: right-click the ribbon", icon="MOUSE_RMB")
         col.operator("craftcad.theme_focus_clear", icon="PREFERENCES")
 
 
@@ -593,7 +605,7 @@ class CRAFTCAD_PT_theme(bpy.types.Panel):
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
     bl_category = "CraftCAD"
-    bl_label = "Tema (şerit görünüşü)"
+    bl_label = "Theme (Ribbon Look)"
     bl_options = {"DEFAULT_CLOSED"}
 
     @classmethod
@@ -603,15 +615,19 @@ class CRAFTCAD_PT_theme(bpy.types.Panel):
     def draw(self, context):
         col = self.layout.column(align=True)
         on = bar.STATE["theme_edit"]
-        col.operator("craftcad.theme_edit", text="Düzenlemeyi kapat" if on else "Düzenle: düğme seç",
+        col.operator("craftcad.theme_edit", text="Stop Editing" if on else "Edit: Pick a Button",
                      icon="RESTRICT_SELECT_OFF", depress=on)
         row = col.row(align=True)
-        row.operator("craftcad.theme_export", text="Dışa aktar", icon="EXPORT")
-        row.operator("craftcad.theme_import", text="İçe aktar", icon="IMPORT")
-        op = col.operator("craftcad.theme_reset", text="Hepsini sıfırla (Figma)", icon="LOOP_BACK")
+        row.operator("craftcad.theme_export", text="Export", icon="EXPORT")
+        row.operator("craftcad.theme_import", text="Import", icon="IMPORT")
+        op = col.operator("craftcad.theme_reset", text="Reset All (Figma)", icon="LOOP_BACK")
         op.group = ""
+        op.keys = ""
+        pr = props(context)
+        if pr is not None:
+            self.layout.prop(pr, "show_all_enabled")
         if T.THEME.is_default() and not T.user_icons():
-            self.layout.label(text="Tema Figma tasarımında (değişiklik yok)", icon="CHECKMARK")
+            self.layout.label(text="Theme matches the Figma design (no changes)", icon="CHECKMARK")
 
 
 class CRAFTCAD_PT_theme_button(bpy.types.Panel):
@@ -619,7 +635,7 @@ class CRAFTCAD_PT_theme_button(bpy.types.Panel):
     bl_region_type = "UI"
     bl_category = "CraftCAD"
     bl_parent_id = "CRAFTCAD_PT_theme"
-    bl_label = "Seçili düğme"
+    bl_label = "Selected Button"
 
     def draw(self, context):
         draw_button(self.layout, context)
@@ -630,11 +646,11 @@ def draw_button(lay, context):
     pr = props(context)
     it = selected_item()
     if it is None or pr is None:
-        lay.label(text="Düzenle açıkken şeritte bir düğmeye tıklayın", icon="INFO")
+        lay.label(text="With Edit on, click a button on the ribbon", icon="INFO")
         return
     tab, sl = bar.find_slot(it.id)
     kind = T.KIND_NAMES.get(sl.kind if sl else "", "")
-    lay.label(text=f"{it.title}  ({it.id}, {kind} düğme)", icon="RESTRICT_SELECT_OFF")
+    lay.label(text=f"{it.title}  ({it.id}, {kind} button)", icon="RESTRICT_SELECT_OFF")
     col = lay.column(align=True)
     col.prop(pr, "b_label")
     col = lay.column(align=True)
@@ -653,10 +669,10 @@ def draw_button(lay, context):
     box = lay.box()
     name = shown_icon(it)
     user = T.user_icon(name) is not None
-    box.label(text=f"İkon: {name}.svg" + ("  (içe aktarılmış)" if user else ""), icon="IMAGE_DATA")
+    box.label(text=f"Icon: {name}.svg" + ("  (imported)" if user else ""), icon="IMAGE_DATA")
     row = box.row(align=True)
-    row.operator("craftcad.icon_export", text="Dışa aktar", icon="EXPORT")
-    row.operator("craftcad.icon_import", text="Değiştir", icon="IMPORT")
+    row.operator("craftcad.icon_export", text="Export", icon="EXPORT")
+    row.operator("craftcad.icon_import", text="Replace", icon="IMPORT")
     if user:
         box.operator("craftcad.icon_revert", icon="LOOP_BACK")
 
@@ -671,8 +687,9 @@ def _group_panel(gid, title):
         col = self.layout.column(align=True)
         for k in keys:
             col.prop(pr, k)
-        op = self.layout.operator("craftcad.theme_reset", text="Bu bölümü sıfırla", icon="LOOP_BACK")
+        op = self.layout.operator("craftcad.theme_reset", text="Reset This Section", icon="LOOP_BACK")
         op.group = gid
+        op.keys = ""
     return type(f"CRAFTCAD_PT_theme_{gid}", (bpy.types.Panel,), {
         "bl_space_type": "VIEW_3D", "bl_region_type": "UI", "bl_category": "CraftCAD",
         "bl_parent_id": "CRAFTCAD_PT_theme", "bl_label": title, "bl_options": {"DEFAULT_CLOSED"},
@@ -684,7 +701,7 @@ class CRAFTCAD_PT_theme_icons(bpy.types.Panel):
     bl_region_type = "UI"
     bl_category = "CraftCAD"
     bl_parent_id = "CRAFTCAD_PT_theme"
-    bl_label = "İkonlar ve dosyalar"
+    bl_label = "Icons & Files"
     bl_options = {"DEFAULT_CLOSED"}
 
     def draw(self, context):
@@ -693,7 +710,7 @@ class CRAFTCAD_PT_theme_icons(bpy.types.Panel):
         col.operator("craftcad.icons_import_folder", icon="IMPORT")
         n = len(T.user_icons())
         if n:
-            col.operator("craftcad.icons_revert_all", text=f"İçe aktarılan {n} ikonu sil", icon="TRASH")
+            col.operator("craftcad.icons_revert_all", text=f"Remove {n} Imported Icons", icon="TRASH")
         self.layout.operator("craftcad.theme_folder", icon="FILE_FOLDER")
 
 
@@ -757,6 +774,7 @@ def unregister():
     bar.STATE["theme_edit"] = False
     bar.STATE["theme_sel"] = None
     bar.STATE["mark_sel"] = False
+    bar.STATE["all_on"] = False
     FOCUS[0] = None
     LAST_AREA[0] = None
     del bpy.types.WindowManager.craftcad_theme
