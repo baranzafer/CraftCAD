@@ -75,7 +75,9 @@ PARAMS = [
     P("panel_h", "panel", "Yükseklik", 147.0, 60, 400),
     P("panel_r", "panel", "Köşe yarıçapı", 12.0, 0, 40),
     P("panel_border", "panel", "Bordür kalınlığı", 1.0, 0, 6, 0.1),
-    P("header_y", "panel", "Sekme çizgisi Y", 38.0, 10, 200),
+    P("header_y", "panel", "Üst bant yüksekliği (logo ve sekmeler)", 38.0, 10, 200,
+      tip=("Logo ve sekmelerin bulunduğu üst bandın yüksekliği (sekme çizgisine kadar). Logo ve sekmeler "
+           "bandın ortasında kalır; alttaki düğmeler, ayraçlar ve başlıklar onunla kayar, şerit uzar")),
     P("header_line", "panel", "Sekme çizgisi kalınlığı", 1.0, 0, 6, 0.1),
     P("sep_w", "panel", "Ayraç kalınlığı", 1.0, 0, 6, 0.1),
     P("sep_top", "panel", "Ayraç üstü Y", 45.0, 0, 300),
@@ -173,15 +175,15 @@ def _focus_sets():
         "colors": ("Düğme renkleri", ["c_btn", "c_btn_hover", "c_btn_select", "c_btn_off", "c_ring",
                                       "c_frame", "c_tri", "dim_alpha"]),
         "tabs": ("Sekme yazıları", ["tab_size", "tab_bold", "tab_label_dx", "tab_label_dy", "tab_gap", "tab_dx",
-                                "tab_dy", "c_text"]),
+                                "tab_dy", "header_y", "c_text"]),
         "tab_bg": ("Sekme zemini", ["tab_bg_w", "tab_bg_h", "tab_bg_r", "tab_label_dx", "tab_label_dy",
                                 "c_tab_sel", "c_tab_hover"]),
-        "header": ("Sekme çizgisi", ["header_y", "header_line", "c_header"]),
+        "header": ("Üst bant (logo ve sekmeler)", ["header_y", "header_line", "c_header"]),
         "titles": ("Grup başlıkları", ["title_size", "title_base", "c_text"]),
         "seps": ("Ayraçlar", ["sep_w", "sep_top", "sep_h", "group_gap", "c_sep"]),
         "panel": ("Şerit zemini ve bordürü", ["panel_h", "panel_r", "panel_border", "right_pad",
                                               "c_panel", "c_panel_border"]),
-        "logo": ("Logo", ["logo_scale", "logo_dx", "logo_dy"]),
+        "logo": ("Logo", ["logo_scale", "logo_dx", "logo_dy", "header_y"]),
         "gaps": ("Boşluklar", ["pad_left", "group_gap", "big_gap", "small_gap", "pill_gap",
                                "small_row_gap", "pill_row_gap", "content_top", "pill_top", "figma_exact",
                             "finish_left"]),
@@ -334,6 +336,11 @@ THEME = Theme()
 
 def get(key):
     return THEME.get(key)
+
+
+def band():
+    """Üst bandın Figma'dakinden fazlası: alttaki her şey bu kadar aşağı kayar, şerit bu kadar uzar."""
+    return THEME.get("header_y") - BY_KEY["header_y"].default
 
 
 def kind(k, name):

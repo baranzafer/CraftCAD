@@ -276,3 +276,20 @@ def test_tab_label_offset_and_all_on():
     finally:
         bar.STATE["all_on"] = False
         _fresh(T)
+
+
+def test_header_band_moves_content():
+    bar, T = _bar()
+    _fresh(T)
+    try:
+        base = _slots(bar)
+        T.THEME.set("header_y", 50)                    # üst bant 12 uzun
+        assert T.band() == 12
+        sl = _slots(bar)
+        assert all(abs(sl[k].y - base[k].y - 12) < 1e-6 and sl[k].x == base[k].x for k in base)
+        b0 = bar.art.bbox(bar.art.design().tab_labels["SURFACE"])
+        b1 = bar.art.bbox(bar._tab_label("SURFACE", False))
+        assert abs(b1[1] - b0[1] - 6) < 1e-6           # sekmeler bandın ortasında kalır
+        assert "header_y" in T.FOCUS["logo"][1] and "header_y" in T.FOCUS["tabs"][1]
+    finally:
+        _fresh(T)

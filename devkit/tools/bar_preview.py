@@ -74,7 +74,7 @@ def render(tab, hover=None, states=None):
     bar.STATE["flyout"] = None
     bar.sync()
     W = int(np.ceil(bar.ribbon_width() * S)) + 2
-    H = int(np.ceil(bar.T.get("panel_h") * S)) + 2
+    H = int(np.ceil((bar.T.get("panel_h") + bar.T.band()) * S)) + 2
     CANVAS["img"] = np.zeros((H, W, 4), np.float32)
     lay = bar.Layout()
     lay.toggle = (10 ** 6, 0, 10 ** 6, 0)

@@ -455,6 +455,22 @@ def blit(sp, ox, oy_top):
     batch.draw(sh)
 
 
+def write_png(path, img):
+    """(h, w, 4) önceden çarpılmış RGBA 0..1 -> PNG (saydam)."""
+    import struct
+    import zlib
+    import numpy as np
+    a = np.maximum(img[..., 3:4], 1e-6)
+    rgba = np.concatenate([np.where(img[..., 3:4] > 0, img[..., :3] / a, 0), img[..., 3:4]], 2)
+    px = (np.clip(rgba, 0, 1) * 255 + 0.5).astype(np.uint8)
+    h, w = px.shape[:2]
+    raw = b"".join(b"\0" + px[y].tobytes() for y in range(h))
+    chunk = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))  # noqa: E731
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+                + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
+
+
 def clear():
     _SPRITES.clear()
     _ICONS.clear()

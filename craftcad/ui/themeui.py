@@ -294,23 +294,36 @@ class CRAFTCAD_OT_theme_button_reset(bpy.types.Operator):
         return {"FINISHED"}
 
 
+_BTN_PROP = dict(default="", options={"SKIP_SAVE", "HIDDEN"},
+                 description="Düğme kimliği (boş: tema panelinde seçili düğme)")
+
+
+def _op_item(op):
+    """Operatörün düğmesi: sağ tıkla gelen düğme kimliği ya da tema panelinde seçili düğme."""
+    return bar._find(op.button) if op.button else selected_item()
+
+
 class CRAFTCAD_OT_icon_export(bpy.types.Operator, ExportHelper):
     bl_idname = "craftcad.icon_export"
     bl_label = "İkonu Dışa Aktar (SVG)"
-    bl_description = "Seçili düğmenin ikonunu SVG olarak kaydeder (Figma'da düzenleyip geri alabilirsiniz)"
+    bl_description = "Bu düğmenin ikonunu SVG olarak kaydeder (Figma'da düzenleyip geri alabilirsiniz)"
     filename_ext = ".svg"
     filter_glob: bpy.props.StringProperty(default="*.svg", options={"HIDDEN"})
-
-    @classmethod
-    def poll(cls, context):
-        return selected_item() is not None
+    button: bpy.props.StringProperty(**_BTN_PROP)
 
     def invoke(self, context, event):
-        self.filepath = shown_icon(selected_item()) + ".svg"
+        it = _op_item(self)
+        if it is None:
+            self.report({"WARNING"}, "Önce bir düğme seçin (şeritte sağ tık ya da Düzenle)")
+            return {"CANCELLED"}
+        self.filepath = shown_icon(it) + ".svg"
         return ExportHelper.invoke(self, context, event)
 
     def execute(self, context):
-        name = shown_icon(selected_item())
+        it = _op_item(self)
+        if it is None:
+            return {"CANCELLED"}
+        name = shown_icon(it)
         src = art.icon_path(name)
         if not src:
             self.report({"ERROR"}, f"'{name}' ikonunun dosyası yok")
@@ -323,17 +336,23 @@ class CRAFTCAD_OT_icon_export(bpy.types.Operator, ExportHelper):
 class CRAFTCAD_OT_icon_import(bpy.types.Operator, ImportHelper):
     bl_idname = "craftcad.icon_import"
     bl_label = "İkonu Değiştir (SVG)"
-    bl_description = ("Seçili düğmenin ikonunun yerine bir SVG koyar. Aynı ikonu kullanan bütün "
+    bl_description = ("Bu düğmenin ikonunun yerine bir SVG koyar. Aynı ikonu kullanan bütün "
                       "düğmeler değişir; ikon kendi boyuyla, düğmedeki ikon yerine ortalanır")
     filename_ext = ".svg"
     filter_glob: bpy.props.StringProperty(default="*.svg", options={"HIDDEN"})
+    button: bpy.props.StringProperty(**_BTN_PROP)
 
-    @classmethod
-    def poll(cls, context):
-        return selected_item() is not None
+    def invoke(self, context, event):
+        if _op_item(self) is None:
+            self.report({"WARNING"}, "Önce bir düğme seçin (şeritte sağ tık ya da Düzenle)")
+            return {"CANCELLED"}
+        return ImportHelper.invoke(self, context, event)
 
     def execute(self, context):
-        name = shown_icon(selected_item())
+        it = _op_item(self)
+        if it is None:
+            return {"CANCELLED"}
+        name = shown_icon(it)
         try:
             with open(self.filepath, encoding="utf-8") as f:
                 text = f.read()
@@ -351,14 +370,12 @@ class CRAFTCAD_OT_icon_revert(bpy.types.Operator):
     bl_idname = "craftcad.icon_revert"
     bl_label = "Özgün İkona Dön"
     bl_description = "İçe aktarılan ikonu siler; tasarımdaki ikon geri gelir"
-
-    @classmethod
-    def poll(cls, context):
-        it = selected_item()
-        return it is not None and T.user_icon(shown_icon(it)) is not None
+    button: bpy.props.StringProperty(**_BTN_PROP)
 
     def execute(self, context):
-        T.remove_icon(shown_icon(selected_item()))
+        it = _op_item(self)
+        if it is None or not T.remove_icon(shown_icon(it)):
+            return {"CANCELLED"}
         changed()
         return {"FINISHED"}
 
@@ -516,6 +533,19 @@ class CRAFTCAD_OT_bar_context(bpy.types.Operator):
                 op = lay.operator("craftcad.theme_focus", text=target_title(t, it), icon=target_icon(t))
                 op.target = t
                 op.button = bid or ""
+            if it is not None:                      # yalnız bu düğmenin ikonu, tek dosya
+                name = shown_icon(it)
+                lay.separator()
+                lay.label(text=f"İkon: {name}.svg")
+                lay.operator_context = "INVOKE_DEFAULT"
+                op = lay.operator("craftcad.icon_export", text="İkonu dışa aktar (SVG)…", icon="EXPORT")
+                op.button = bid
+                op = lay.operator("craftcad.icon_import", text="İkonu değiştir (SVG)…", icon="IMPORT")
+                op.button = bid
+                if T.user_icon(name):
+                    lay.operator_context = "EXEC_DEFAULT"
+                    op = lay.operator("craftcad.icon_revert", text="Özgün ikona dön", icon="LOOP_BACK")
+                    op.button = bid
         context.window_manager.popup_menu(menu, title="Tema panelinde bul", icon="VIEWZOOM")
         return {"FINISHED"}
 

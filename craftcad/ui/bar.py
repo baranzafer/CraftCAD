@@ -363,7 +363,7 @@ def _default(key):
 
 def row_y(kind, r, P=None):
     P = P or T.get
-    top = P("content_top")
+    top = P("content_top") + (P("header_y") - _default("header_y"))      # üst bant uzarsa kayar
     if kind == "big":
         return top
     if kind == "small":
@@ -497,13 +497,13 @@ def layout(tab):
             fid, shapes, off = dt
             bb = art.bbox(shapes)
             lay.titles.append(art.text_colors(art.moved(
-                shapes, mid + (off if exact else 0) - (bb[0] + bb[2]) / 2, T.get("title_base") - _default("title_base"))))
+                shapes, mid + (off if exact else 0) - (bb[0] + bb[2]) / 2, T.get("title_base") - _default("title_base") + T.band())))
         elif grp.title:
             sh = art.text(grp.title, T.get("title_size"), art.col("c_text"))
             bb = art.bbox(sh)
             if bb:
                 cx = mid + (dt[2] if dt is not None and exact else 0)
-                lay.titles.append(art.moved(sh, cx - (bb[0] + bb[2]) / 2, T.get("title_base")))
+                lay.titles.append(art.moved(sh, cx - (bb[0] + bb[2]) / 2, T.get("title_base") + T.band()))
     last = groups[-1]
     lay.end = _span(last, xs[-1], T.get, exact)[1]
     return lay
@@ -587,32 +587,12 @@ def _draw():
     LAYOUTS[region.as_pointer()] = lay
     gpu.state.blend_set("ALPHA_PREMULT")
     try:
-        if OPEN[0]:
+        if OPEN[0]:                 # aç / kapa düğmesi Blender'ın üst çubuğunda (çalışma alanı sekmelerinin sağında)
             _draw_ribbon(lay, region, ui, left, top)
-        _draw_toggle(lay, region, ui, right, top)       # şerit sığmazsa altında kalmasın: en üstte
-        if OPEN[0]:
             _draw_flyout(lay, region, lay.s)
             _draw_tooltip(lay, region, lay.s)
-        tx0, ty0, tx1, ty1 = lay.toggle
-        if _hovered(region, "toggle", None):
-            _tip(tx1 - 230 * ui, ty0 - 6 * ui, ui, ["CraftCAD şeridi", "Şeridi açar / kapatır"], None)
     finally:
         gpu.state.blend_set("NONE")
-
-
-def _draw_toggle(lay, region, ui, right, top):
-    g = art.geom("small")
-    w, h = g["w"], g["h"]
-    tx1 = round(right - 128 * ui)
-    ty1 = round(top - 10 * ui)
-    tx0, ty0 = tx1 - round(w * ui), ty1 - round(h * ui)
-    hov = _hovered(region, "toggle", None)
-    state = "select" if OPEN[0] else ("hover" if hov else "normal")
-    sp = art.sprite(("toggle", state), lambda: art.background("small", state) + art.icon_at("logo-icon", w / 2, h / 2),
-                    0, 0, w, h, ui)
-    art.blit(sp, tx0, ty1)
-    lay.toggle = (tx0, ty0, tx1, ty1)
-    lay.hits.append((tx0, ty0, tx1, ty1, "toggle", None))
 
 
 def logo_shapes():
@@ -622,13 +602,13 @@ def logo_shapes():
     if k != 1:
         bb = art.bbox(sh)
         sh = art.scaled(sh, bb[0], (bb[1] + bb[3]) / 2, k)
-    return art.text_colors(art.moved(sh, T.get("logo_dx"), T.get("logo_dy")))
+    return art.text_colors(art.moved(sh, T.get("logo_dx"), T.get("logo_dy") + T.band() / 2))
 
 
 def _draw_ribbon(lay, region, ui, left, top):
     tab = STATE["tab"]
     tl = tab_layout(tab)
-    W, H = ribbon_width(), T.get("panel_h")
+    W, H = ribbon_width(), T.get("panel_h") + T.band()
     s = ui              # görünüm daralınca küçülmez (N paneli açılınca boy değişmesin); sığmayan kısım kırpılır
     ox, oy = round(left + 8 * ui), round(top - 8 * ui)
     lay.s, lay.ox, lay.oy = s, ox, oy
@@ -640,7 +620,7 @@ def _draw_ribbon(lay, region, ui, left, top):
             out.append(art.rect(1, T.get("header_y"), W - 2, T.get("header_line"), 0, art.col("c_header")))
         out += logo_shapes()
         if T.get("sep_w") > 0:
-            out += [art.rect(x, T.get("sep_top"), T.get("sep_w"), T.get("sep_h"), 0, art.col("c_sep")) for x in tl.seps]
+            out += [art.rect(x, T.get("sep_top") + T.band(), T.get("sep_w"), T.get("sep_h"), 0, art.col("c_sep")) for x in tl.seps]
         for sh in tl.titles:
             out += sh
         clip = art.svgr.rrect_polys(0, 0, W, H, r)               # Figma'daki çerçeve kırpması
@@ -674,7 +654,7 @@ def _tab_label(t, on):
     """Sekme yazısı (mutlak şerit birimi). Seçili sekme Bold, Figma'daki Draw gibi; aynı taban ve orta."""
     d = art.design()
     cx = tab_centers()[t] + T.get("tab_label_dx")        # yazı kutunun içinde kayar, kutu yerinde
-    dy = T.get("tab_dy") + T.get("tab_label_dy")
+    dy = T.get("tab_dy") + T.get("tab_label_dy") + T.band() / 2
     size = T.get("tab_size")
     bold = on and T.get("tab_bold")
     b = art.bbox(d.tab_labels[t])
@@ -687,7 +667,7 @@ def _tab_label(t, on):
 
 def _draw_tabs(lay, region, s):
     d = art.design()
-    sy = d.tab_sel[1] + T.get("tab_dy")
+    sy = d.tab_sel[1] + T.get("tab_dy") + T.band() / 2
     sw, sh, r = T.get("tab_bg_w"), T.get("tab_bg_h"), T.get("tab_bg_r")
     centers = tab_centers()
     for t in TABS:
@@ -941,11 +921,11 @@ def context_targets(region, x, y):
         lb = art.bbox(logo_shapes())
         if lb and lb[0] - 4 <= u <= lb[2] + 4:
             return ["logo", "header", "panel"], None
-        return ["tabs", "tab_bg", "header", "panel"], None
-    st, sh = T.get("sep_top"), T.get("sep_h")
+        return ["header", "tabs", "tab_bg", "panel"], None
+    st, sh = T.get("sep_top") + T.band(), T.get("sep_h")
     if st <= v <= st + sh and any(abs(u - sx) < 6 for sx in tl.seps):
         return ["seps", "gaps", "panel"], None
-    if v > T.get("title_base") - T.get("title_size") * 1.4:
+    if v > T.get("title_base") + T.band() - T.get("title_size") * 1.4:
         return ["titles", "seps", "panel"], None
     return ["gaps", "panel", "seps", "titles"], None
 
@@ -1132,15 +1112,77 @@ class CRAFTCAD_GGT_bar(bpy.types.GizmoGroup):
         return km
 
 
-classes = (CRAFTCAD_GT_bar, CRAFTCAD_GGT_bar)
 _handles = []
+
+
+# ---------------------------------------------------------------------------- aç / kapa (üst çubuk)
+class CRAFTCAD_OT_bar_toggle(bpy.types.Operator):
+    bl_idname = "craftcad.bar_toggle"
+    bl_label = "CraftCAD Şeridi"
+    bl_description = "CraftCAD şeridini 3B görünümde açar / kapatır"
+
+    def execute(self, context):
+        OPEN[0] = not OPEN[0]
+        STATE["flyout"] = None
+        draw.redraw_all()
+        for w in context.window_manager.windows:
+            for a in w.screen.areas:
+                if a.type == "TOPBAR":
+                    a.tag_redraw()
+        return {"FINISHED"}
+
+
+_PREVIEWS = []
+
+
+def _logo_icon():
+    """Üst çubuk düğmesinin ikonu: Figma'daki logo-icon.svg'den PNG (önizleme koleksiyonu)."""
+    if _PREVIEWS:
+        return _PREVIEWS[0]["logo"].icon_id
+    import os
+    import tempfile
+    import bpy.utils.previews
+    from . import theme
+    root, w, h = art.svgr.load(art.icon_path("logo-icon"))
+    k = 64 / max(w, h)
+    img = art.svgr.render(root.all_shapes(), (w - 64 / k) / 2, (h - 64 / k) / 2, 64 / k, 64 / k, k)
+    d = theme.user_dir() or tempfile.gettempdir()
+    os.makedirs(d, exist_ok=True)
+    path = os.path.join(d, "craftcad_logo_icon.png")
+    art.write_png(path, img)
+    pc = bpy.utils.previews.new()
+    pc.load("logo", path, "IMAGE")
+    _PREVIEWS.append(pc)
+    return pc["logo"].icon_id
+
+
+def _topbar(self, context):
+    if context.region is None or context.region.alignment == "RIGHT":
+        return                              # yalnız sol bölgede: çalışma alanı sekmelerinin sağında
+    lay = self.layout
+    lay.separator()
+    try:
+        icon = dict(icon_value=_logo_icon())
+    except Exception as e:                  # ikon üretilemezse düğme yine çalışsın
+        print("CraftCAD: üst çubuk ikonu:", e)
+        icon = dict(icon="MESH_GRID")
+    lay.operator("craftcad.bar_toggle", text="", depress=OPEN[0], **icon)
+
+
+classes = (CRAFTCAD_GT_bar, CRAFTCAD_GGT_bar, CRAFTCAD_OT_bar_toggle)
 
 
 def register():
     _handles.append(bpy.types.SpaceView3D.draw_handler_add(_draw, (), "WINDOW", "POST_PIXEL"))
+    bpy.types.TOPBAR_HT_upper_bar.append(_topbar)
 
 
 def unregister():
+    bpy.types.TOPBAR_HT_upper_bar.remove(_topbar)
+    import bpy.utils.previews
+    for pc in _PREVIEWS:
+        bpy.utils.previews.remove(pc)
+    _PREVIEWS.clear()
     for h in _handles:
         bpy.types.SpaceView3D.draw_handler_remove(h, "WINDOW")
     _handles.clear()

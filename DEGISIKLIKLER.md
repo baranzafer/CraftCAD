@@ -1,5 +1,22 @@
 # Değişiklikler
 
+## 0.3.14 — Üst bant yüksekliği, sağ tıkla tek ikon, CR düğmesi üst çubukta
+
+- **Üst bant yüksekliği:** Şerit › "Üst bant yüksekliği (logo ve sekmeler)". Önceden yalnız sekme
+  çizgisini taşıyordu. Şimdi:
+  - bandın kendisi uzar / kısalır;
+  - logo ve sekmeler bandın ortasında kalır;
+  - alttaki düğmeler, ayraçlar ve başlıklar onunla kayar, şerit aynı kadar uzar.
+  Logoya, sekmelere ya da üst banttaki boş yere sağ tıklayınca da çıkar.
+- **Sağ tıkla tek ikon:** bir düğmeye sağ tıklayınca menünün altında o düğmenin ikonu var:
+  - "İkonu dışa aktar (SVG)…";
+  - "İkonu değiştir (SVG)…";
+  - içe aktarılmışsa "Özgün ikona dön".
+  Önce düğmeyi seçmek gerekmez. Toplu dışa / içe aktarma "İkonlar ve dosyalar" bölümünde duruyor.
+- **CR (aç / kapa) düğmesi Blender'ın üst çubuğunda:** çalışma alanı sekmelerinin (Layout,
+  Modeling, Sculpting…) sağında. Logo ikonuyla gösterilir; şerit açıkken basılı görünür. 3B
+  görünümün sağ üstündeki eski düğme kalktı.
+
 ## 0.3.13 — Dil düzeni: viewport'ta İngilizce adlar, gerisi Türkçe
 
 - Kullanıcının kuralı: **yalnız viewport'taki şeridin düğme yazıları ve grup başlıkları
