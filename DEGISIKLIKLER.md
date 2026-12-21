@@ -1,5 +1,20 @@
 # Değişiklikler
 
+## 0.3.13 — Dil düzeni: viewport'ta İngilizce adlar, gerisi Türkçe
+
+- Kullanıcının kuralı: **yalnız viewport'taki şeridin düğme yazıları ve grup başlıkları
+  İngilizce**. Açılır menü seçenekleri de düğme yazısıdır, onlar da İngilizce. Grup başlıkları:
+  Draw / Tools / Constraints; Create, Edit, Analysis, Reference, Boolean, Sketch View, Interface, Theme.
+- Bunların dışındakiler yine **Türkçe**:
+  - ipuçları (başlık satırı dahil);
+  - tema paneli: bölümler, ayar adları, düğmeler;
+  - sağ tık menüsü ("Tema panelinde bul");
+  - operatör adları ve açıklamalar.
+- 0.3.12'de eklenen ayarların Türkçe adları:
+  - "Sekme yazısı X / Y (kutu içinde)";
+  - "Finish / Dismis Select'in yanında";
+  - "Bütün düğmeleri etkin göster".
+
 ## 0.3.12 — İngilizce arayüz adları, Finish / Dismis solda, sekme yazısı konumu
 
 - **Arayüz adları İngilizce:** tema paneli (bölümler, ayar adları, düğmeler), sağ tık menüsü

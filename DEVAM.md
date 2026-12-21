@@ -6,7 +6,7 @@ Bu dosya, Claude ile yürütülen geliştirme sohbetinin devir notudur. Başka b
 > `baranzafer/CraftCAD` deposundaki `DEVAM.md`, `DEGISIKLIKLER.md` ve `TASARIM.md`'yi oku ve
 > kaldığımız yerden devam et.
 
-Son durum: **0.3.12** (2026-12-21): şerit teması, sağ tık "Find in Theme Panel", İngilizce arayüz adları. 0.3.9: commit `882e91e`.
+Son durum: **0.3.13** (2026-12-21): şerit teması, sağ tık "Tema panelinde bul", şeritte İngilizce adlar. 0.3.9: commit `882e91e`.
 
 ## Çalışma kuralları (kullanıcının kalıcı istekleri)
 
@@ -62,9 +62,9 @@ Son durum: **0.3.12** (2026-12-21): şerit teması, sağ tık "Find in Theme Pan
   - Kullanıcı Figma'da yeniden çizdiği ikonu aynı adla `ui/figma/` klasörüne koyar; o
     öncelikli kullanılır.
   - Yeni her düğmede: önce Claude temsili bir ikon çizer, uymazsa kullanıcı Figma'da çizip gönderir.
-- **Etiketler:** 0.3.12'den beri arayüz adları İngilizce: düğme etiketleri, ipucu başlıkları,
-  grup başlıkları, tema paneli, menüler. Açıklama metinleri Türkçe. Kullanıcı istedi: "menü
-  arayüzü tümüyle İngilizce karşılıklarıyla adlandırılsın".
+- **Dil kuralı (0.3.13, kullanıcının kesin isteği):** yalnız viewport şeridindeki düğme yazıları,
+  açılır menü seçenekleri ve grup başlıkları İngilizce. Geri kalan her şey Türkçe: ipuçları
+  (başlık satırı dahil), tema paneli, sağ tık menüsü, operatörler, açıklamalar.
 - Finish / Dismis 0.3.12'den beri Select'in yanında (kullanıcı istedi; `finish_left` teması).
 - **Taslak açma:** Bir araca basınca seçili taslak açılır; seçili taslak yoksa yeni 3B taslak
   açılır. Circle ve Arc ise henüz XY'de 2B taslak açar.
@@ -98,7 +98,7 @@ Son durum: **0.3.12** (2026-12-21): şerit teması, sağ tık "Find in Theme Pan
 
 ## Bekleyenler
 
-1. **Kullanıcının 0.3.12 testi:** sağ tık menüsü, sabit boy, İngilizce adlar, Finish yeri. Kullanıcı tasarımı oturtmadan başka
+1. **Kullanıcının 0.3.13 testi:** sağ tık menüsü, sabit boy, İngilizce adlar, Finish yeri. Kullanıcı tasarımı oturtmadan başka
    işe geçmek istemiyor.
 2. **2B/3B birleşmesi:** önerildi, **onay bekliyor**.
    - Kullanıcı taslak başlangıcında 2B/3B ayrımı istemiyor; bütün çizimler zaten 3B'ye gidiyor.

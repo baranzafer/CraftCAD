@@ -4,7 +4,7 @@ boşluklar, ikon ayarları ve renkler; düğme başına ince ayarlar; kullanıc�
 Bu modül bpy'siz ve testlidir. Varsayılan değerler Figma tasarımının (main-preview.svg) ölçüleridir:
 tema boşken şerit 0.3.9'daki gibi Figma'yla birebir çizilir. Değerler mutlaktır (ör. büyük düğme
 aralığı 5 px); Figma'daki küçük düzensizlikler (ör. bir küçük düğme sütununun 1 px yakın olması)
-"Figma Positions" açıkken korunur, kapalıyken her şey düzgün ızgaraya oturur.
+"Figma'daki konumlar" açıkken korunur, kapalıyken her şey düzgün ızgaraya oturur.
 
 Kalıcılık: tema `theme.json` olarak, kullanıcı ikonları `icons/<ad>.svg` olarak eklentinin
 kullanıcı klasöründe durur (eklenti yeniden kurulunca silinmez). Dışa aktarılan tema dosyası
@@ -31,17 +31,17 @@ class P:
 
 
 GROUPS = (
-    ("panel", "Ribbon"),
-    ("tabs", "Tabs & Group Titles"),
-    ("layout", "Layout & Spacing"),
-    ("big", "Large Button"),
-    ("small", "Small Button"),
-    ("pill", "Pill (Constraint) Button"),
-    ("menu", "Dropdown Menu & Tooltip"),
-    ("color", "Colors"),
+    ("panel", "Şerit"),
+    ("tabs", "Sekmeler ve başlıklar"),
+    ("layout", "Yerleşim ve boşluklar"),
+    ("big", "Büyük düğme"),
+    ("small", "Küçük düğme"),
+    ("pill", "Hap (kısıt) düğmesi"),
+    ("menu", "Açılır menü ve ipucu"),
+    ("color", "Renkler"),
 )
 
-KIND_NAMES = {"big": "Large", "small": "Small", "pill": "Pill"}
+KIND_NAMES = {"big": "Büyük", "small": "Küçük", "pill": "Hap"}
 
 # Figma ölçüleri: büyük 38×65, küçük 44×30, hap 69×18
 _KIND_DEFAULTS = {
@@ -54,112 +54,112 @@ _KIND_DEFAULTS = {
 def _kind_params(k):
     d = _KIND_DEFAULTS[k]
     return [
-        P(f"{k}_w", k, "Width", d["w"], 10, 200),
-        P(f"{k}_h", k, "Height", d["h"], 10, 200),
-        P(f"{k}_r", k, "Corner Radius", d["r"], 0, 50),
-        P(f"{k}_border", k, "Border Width", d["border"], 0, 6, 0.1,
+        P(f"{k}_w", k, "Genişlik", d["w"], 10, 200),
+        P(f"{k}_h", k, "Yükseklik", d["h"], 10, 200),
+        P(f"{k}_r", k, "Köşe yarıçapı", d["r"], 0, 50),
+        P(f"{k}_border", k, "Bordür kalınlığı", d["border"], 0, 6, 0.1,
           tip="Seçili / üstünde çerçevesinin kalınlığı (0: çerçeve yok)"),
-        P(f"{k}_label_size", k, "Label Size", d["label"], 4, 30, 0.5),
-        P(f"{k}_label_dx", k, "Label X", 0.0, -100, 100, 0.25),
-        P(f"{k}_label_dy", k, "Label Y", 0.0, -100, 100, 0.25),
-        P(f"{k}_icon_scale", k, "Icon Scale", 1.0, 0.2, 4, 0.05, tip="1 = tasarımdaki boy"),
-        P(f"{k}_icon_dx", k, "Icon X", 0.0, -100, 100, 0.25),
-        P(f"{k}_icon_dy", k, "Icon Y", 0.0, -100, 100, 0.25),
-        P(f"{k}_icon_weight", k, "Icon Weight", 0.0, -2, 2, 0.05,
+        P(f"{k}_label_size", k, "Yazı boyu", d["label"], 4, 30, 0.5),
+        P(f"{k}_label_dx", k, "Yazı X", 0.0, -100, 100, 0.25),
+        P(f"{k}_label_dy", k, "Yazı Y", 0.0, -100, 100, 0.25),
+        P(f"{k}_icon_scale", k, "İkon büyüklüğü", 1.0, 0.2, 4, 0.05, tip="1 = tasarımdaki boy"),
+        P(f"{k}_icon_dx", k, "İkon X", 0.0, -100, 100, 0.25),
+        P(f"{k}_icon_dy", k, "İkon Y", 0.0, -100, 100, 0.25),
+        P(f"{k}_icon_weight", k, "İkon kalınlığı", 0.0, -2, 2, 0.05,
           tip="İkon çizgilerini inceltir (−) / kalınlaştırır (+), px. 0 = tasarımdaki kalınlık"),
     ]
 
 
 PARAMS = [
     # şerit
-    P("panel_h", "panel", "Height", 147.0, 60, 400),
-    P("panel_r", "panel", "Corner Radius", 12.0, 0, 40),
-    P("panel_border", "panel", "Border Width", 1.0, 0, 6, 0.1),
-    P("header_y", "panel", "Tab Line Y", 38.0, 10, 200),
-    P("header_line", "panel", "Tab Line Width", 1.0, 0, 6, 0.1),
-    P("sep_w", "panel", "Separator Width", 1.0, 0, 6, 0.1),
-    P("sep_top", "panel", "Separator Top Y", 45.0, 0, 300),
-    P("sep_h", "panel", "Separator Height", 84.0, 0, 300),
-    P("right_pad", "panel", "Right Padding", 41.0, 0, 200, tip="Son düğmeden şeridin sağ kenarına"),
-    P("logo_scale", "panel", "Logo Scale", 1.0, 0.2, 4, 0.05),
+    P("panel_h", "panel", "Yükseklik", 147.0, 60, 400),
+    P("panel_r", "panel", "Köşe yarıçapı", 12.0, 0, 40),
+    P("panel_border", "panel", "Bordür kalınlığı", 1.0, 0, 6, 0.1),
+    P("header_y", "panel", "Sekme çizgisi Y", 38.0, 10, 200),
+    P("header_line", "panel", "Sekme çizgisi kalınlığı", 1.0, 0, 6, 0.1),
+    P("sep_w", "panel", "Ayraç kalınlığı", 1.0, 0, 6, 0.1),
+    P("sep_top", "panel", "Ayraç üstü Y", 45.0, 0, 300),
+    P("sep_h", "panel", "Ayraç yüksekliği", 84.0, 0, 300),
+    P("right_pad", "panel", "Sağ boşluk", 41.0, 0, 200, tip="Son düğmeden şeridin sağ kenarına"),
+    P("logo_scale", "panel", "Logo büyüklüğü", 1.0, 0.2, 4, 0.05),
     P("logo_dx", "panel", "Logo X", 0.0, -200, 200, 0.25),
     P("logo_dy", "panel", "Logo Y", 0.0, -100, 100, 0.25),
     # sekmeler ve grup başlıkları
-    P("tab_size", "tabs", "Tab Label Size", 15.0, 6, 40),
-    P("tab_bold", "tabs", "Bold Active Tab", True),
-    P("tab_gap", "tabs", "Tab Spacing", 96.0, 40, 300, tip="Sekme yazılarının ortaları arası"),
-    P("tab_dx", "tabs", "Tabs X", 0.0, -300, 600, 0.25),
-    P("tab_dy", "tabs", "Tabs Y", 0.0, -50, 100, 0.25),
-    P("tab_label_dx", "tabs", "Tab Label X in Box", 0.0, -50, 50, 0.25,
+    P("tab_size", "tabs", "Sekme yazı boyu", 15.0, 6, 40),
+    P("tab_bold", "tabs", "Seçili sekme kalın", True),
+    P("tab_gap", "tabs", "Sekme aralığı", 96.0, 40, 300, tip="Sekme yazılarının ortaları arası"),
+    P("tab_dx", "tabs", "Sekmeler X", 0.0, -300, 600, 0.25),
+    P("tab_dy", "tabs", "Sekmeler Y", 0.0, -50, 100, 0.25),
+    P("tab_label_dx", "tabs", "Sekme yazısı X (kutu içinde)", 0.0, -50, 50, 0.25,
       tip="Sekme yazısının kutusu içindeki yatay konumu (kutu yerinde kalır)"),
-    P("tab_label_dy", "tabs", "Tab Label Y in Box", 0.0, -50, 50, 0.25,
+    P("tab_label_dy", "tabs", "Sekme yazısı Y (kutu içinde)", 0.0, -50, 50, 0.25,
       tip="Sekme yazısının kutusu içindeki dikey konumu: üst boşluğu ayarlar (kutu yerinde kalır)"),
-    P("tab_bg_w", "tabs", "Tab Box Width", 79.9459, 20, 300),
-    P("tab_bg_h", "tabs", "Tab Box Height", 26.0, 8, 100),
-    P("tab_bg_r", "tabs", "Tab Box Corner", 7.0, 0, 50),
-    P("title_size", "tabs", "Group Title Size", 10.0, 4, 30),
-    P("title_base", "tabs", "Group Title Baseline Y", 124.98, 40, 400, 0.25),
+    P("tab_bg_w", "tabs", "Sekme zemini genişliği", 79.9459, 20, 300),
+    P("tab_bg_h", "tabs", "Sekme zemini yüksekliği", 26.0, 8, 100),
+    P("tab_bg_r", "tabs", "Sekme zemini köşesi", 7.0, 0, 50),
+    P("title_size", "tabs", "Grup başlığı yazı boyu", 10.0, 4, 30),
+    P("title_base", "tabs", "Grup başlığı taban çizgisi Y", 124.98, 40, 400, 0.25),
     # yerleşim
-    P("figma_exact", "layout", "Figma Positions", True,
+    P("figma_exact", "layout", "Figma'daki konumlar", True,
       tip="Açık: tasarımdaki küçük düzensizlikler korunur. Kapalı: düzgün ızgara"),
-    P("finish_left", "layout", "Finish / Dismiss next to Select", True,
+    P("finish_left", "layout", "Finish / Dismis Select'in yanında", True,
       tip="Açık: Finish ve Dismis, Select'in yanında (ilk bölümde). Kapalı: Figma'daki gibi en sağda"),
-    P("pad_left", "layout", "Left Padding", 18.0, 0, 200),
-    P("group_gap", "layout", "Group–Separator Gap", 14.0, 0, 100,
+    P("pad_left", "layout", "Sol boşluk", 18.0, 0, 200),
+    P("group_gap", "layout", "Grup ile ayraç arası", 14.0, 0, 100,
       tip="Ayracın iki yanındaki boşluk"),
-    P("big_gap", "layout", "Large Button Gap", 5.0, 0, 100),
-    P("small_gap", "layout", "Small Column Gap", 6.0, 0, 100),
-    P("pill_gap", "layout", "Pill Column Gap", 4.0, 0, 100),
-    P("small_row_gap", "layout", "Small Row Gap", 4.3, 0, 100, 0.1),
-    P("pill_row_gap", "layout", "Pill Row Gap", 3.0, 0, 100, 0.1),
-    P("content_top", "layout", "Buttons Top Y", 45.0, 0, 300),
-    P("pill_top", "layout", "Pill Top Offset", 5.0, -50, 100, 0.25,
+    P("big_gap", "layout", "Büyük düğmeler arası", 5.0, 0, 100),
+    P("small_gap", "layout", "Küçük düğme sütunları arası", 6.0, 0, 100),
+    P("pill_gap", "layout", "Hap sütunları arası", 4.0, 0, 100),
+    P("small_row_gap", "layout", "Küçük düğme satırları arası", 4.3, 0, 100, 0.1),
+    P("pill_row_gap", "layout", "Hap satırları arası", 3.0, 0, 100, 0.1),
+    P("content_top", "layout", "Düğmelerin üstü Y", 45.0, 0, 300),
+    P("pill_top", "layout", "Hapların üst boşluğu", 5.0, -50, 100, 0.25,
       tip="Hap sütununun düğme üstüne göre aşağı kayması"),
 ] + _kind_params("big") + _kind_params("small") + _kind_params("pill") + [
     # menü ve ipucu
-    P("menu_size", "menu", "Menu Label Size", 10.0, 4, 30),
-    P("menu_row", "menu", "Menu Row Height", 26.0, 10, 80),
-    P("menu_icon_x", "menu", "Menu Icon Center X", 20.25, 0, 100, 0.25),
-    P("menu_label_x", "menu", "Menu Label X", 39.0, 0, 200, 0.25),
-    P("menu_r", "menu", "Menu Corner", 6.5, 0, 30),
-    P("tip_title_size", "menu", "Tooltip Title Size", 11.0, 4, 30),
-    P("tip_size", "menu", "Tooltip Text Size", 10.0, 4, 30),
+    P("menu_size", "menu", "Menü yazı boyu", 10.0, 4, 30),
+    P("menu_row", "menu", "Menü satır yüksekliği", 26.0, 10, 80),
+    P("menu_icon_x", "menu", "Menü ikon ortası X", 20.25, 0, 100, 0.25),
+    P("menu_label_x", "menu", "Menü yazısı X", 39.0, 0, 200, 0.25),
+    P("menu_r", "menu", "Menü köşesi", 6.5, 0, 30),
+    P("tip_title_size", "menu", "İpucu başlık boyu", 11.0, 4, 30),
+    P("tip_size", "menu", "İpucu yazı boyu", 10.0, 4, 30),
     # renkler
-    P("c_panel", "color", "Ribbon Background", "#323840"),
-    P("c_panel_border", "color", "Ribbon Border", "#46505E"),
-    P("c_header", "color", "Tab Line", "#45505E"),
-    P("c_sep", "color", "Separator", "#40566F"),
-    P("c_text", "color", "Text", "#B0C5E3", tip="Küçük düğme, hap, sekme ve başlık yazıları"),
-    P("c_text_big", "color", "Large Button Text", "#FFFFFF"),
-    P("c_icon", "color", "Icon", "#B0C5E3"),
-    P("c_btn", "color", "Button", "#313C4A"),
-    P("c_btn_hover", "color", "Button (Hover)", "#30425C"),
-    P("c_btn_select", "color", "Button (Active)", "#2F4971"),
-    P("c_btn_off", "color", "Button (Disabled)", "#323A44"),
-    P("c_ring", "color", "Active Outline", "#8FBAFA"),
-    P("c_frame", "color", "Finish / Dismiss Outline", "#58749C"),
-    P("c_tri", "color", "Dropdown Triangle", "#657485"),
-    P("c_tab_sel", "color", "Active Tab", "#2F4971"),
-    P("c_tab_hover", "color", "Tab (Hover)", "#30425C"),
-    P("c_menu", "color", "Menu / Tooltip Background", "#30425C"),
-    P("c_menu_border", "color", "Menu / Tooltip Border", "#3B587F"),
-    P("dim_alpha", "color", "Disabled Icon / Text Opacity", 0.35, 0.05, 1, 0.05),
+    P("c_panel", "color", "Şerit zemini", "#323840"),
+    P("c_panel_border", "color", "Şerit bordürü", "#46505E"),
+    P("c_header", "color", "Sekme çizgisi", "#45505E"),
+    P("c_sep", "color", "Ayraç", "#40566F"),
+    P("c_text", "color", "Yazı", "#B0C5E3", tip="Küçük düğme, hap, sekme ve başlık yazıları"),
+    P("c_text_big", "color", "Büyük düğme yazısı", "#FFFFFF"),
+    P("c_icon", "color", "İkon", "#B0C5E3"),
+    P("c_btn", "color", "Düğme", "#313C4A"),
+    P("c_btn_hover", "color", "Düğme (üstünde)", "#30425C"),
+    P("c_btn_select", "color", "Düğme (seçili)", "#2F4971"),
+    P("c_btn_off", "color", "Düğme (kullanılamaz)", "#323A44"),
+    P("c_ring", "color", "Seçili çerçeve", "#8FBAFA"),
+    P("c_frame", "color", "Bitir / Kapat çerçevesi", "#58749C"),
+    P("c_tri", "color", "Menü üçgeni", "#657485"),
+    P("c_tab_sel", "color", "Seçili sekme", "#2F4971"),
+    P("c_tab_hover", "color", "Sekme (üstünde)", "#30425C"),
+    P("c_menu", "color", "Menü / ipucu zemini", "#30425C"),
+    P("c_menu_border", "color", "Menü / ipucu bordürü", "#3B587F"),
+    P("dim_alpha", "color", "Kullanılamaz ikon / yazı saydamlığı", 0.35, 0.05, 1, 0.05),
 ]
 
 BY_KEY = {p.key: p for p in PARAMS}
 
 # düğme başına ince ayarlar: konum ve ikon / yazı farkları (türün değerine eklenir)
 BUTTON_PARAMS = [
-    P("label", "button", "Label", "", kind="str", tip="Boş: tasarımdaki yazı"),
-    P("dx", "button", "Button X", 0.0, -500, 500, 0.25),
-    P("dy", "button", "Button Y", 0.0, -200, 200, 0.25),
-    P("label_size", "button", "Label Size", 0.0, 0, 30, 0.5, tip="0: türün yazı boyu"),
-    P("label_dx", "button", "Label X", 0.0, -100, 100, 0.25),
-    P("label_dy", "button", "Label Y", 0.0, -100, 100, 0.25),
-    P("icon_scale", "button", "Icon Scale", 1.0, 0.2, 4, 0.05, tip="Türün büyüklüğüyle çarpılır"),
-    P("icon_dx", "button", "Icon X", 0.0, -100, 100, 0.25),
-    P("icon_dy", "button", "Icon Y", 0.0, -100, 100, 0.25),
-    P("icon_weight", "button", "Icon Weight", 0.0, -2, 2, 0.05, tip="Türün kalınlığına eklenir"),
+    P("label", "button", "Yazı", "", kind="str", tip="Boş: tasarımdaki yazı"),
+    P("dx", "button", "Düğme X", 0.0, -500, 500, 0.25),
+    P("dy", "button", "Düğme Y", 0.0, -200, 200, 0.25),
+    P("label_size", "button", "Yazı boyu", 0.0, 0, 30, 0.5, tip="0: türün yazı boyu"),
+    P("label_dx", "button", "Yazı X", 0.0, -100, 100, 0.25),
+    P("label_dy", "button", "Yazı Y", 0.0, -100, 100, 0.25),
+    P("icon_scale", "button", "İkon büyüklüğü", 1.0, 0.2, 4, 0.05, tip="Türün büyüklüğüyle çarpılır"),
+    P("icon_dx", "button", "İkon X", 0.0, -100, 100, 0.25),
+    P("icon_dy", "button", "İkon Y", 0.0, -100, 100, 0.25),
+    P("icon_weight", "button", "İkon kalınlığı", 0.0, -2, 2, 0.05, tip="Türün kalınlığına eklenir"),
 ]
 BUTTON_BY_KEY = {p.key: p for p in BUTTON_PARAMS}
 
@@ -169,34 +169,34 @@ BUTTON_BY_KEY = {p.key: p for p in BUTTON_PARAMS}
 # tıklanan düğmenin kendi ince ayarları (BUTTON_PARAMS) ve ikonu.
 def _focus_sets():
     f = {
-        "button": ("This Button", []),
-        "colors": ("Button Colors", ["c_btn", "c_btn_hover", "c_btn_select", "c_btn_off", "c_ring",
+        "button": ("Bu düğme", []),
+        "colors": ("Düğme renkleri", ["c_btn", "c_btn_hover", "c_btn_select", "c_btn_off", "c_ring",
                                       "c_frame", "c_tri", "dim_alpha"]),
-        "tabs": ("Tab Labels", ["tab_size", "tab_bold", "tab_label_dx", "tab_label_dy", "tab_gap", "tab_dx",
+        "tabs": ("Sekme yazıları", ["tab_size", "tab_bold", "tab_label_dx", "tab_label_dy", "tab_gap", "tab_dx",
                                 "tab_dy", "c_text"]),
-        "tab_bg": ("Tab Box", ["tab_bg_w", "tab_bg_h", "tab_bg_r", "tab_label_dx", "tab_label_dy",
+        "tab_bg": ("Sekme zemini", ["tab_bg_w", "tab_bg_h", "tab_bg_r", "tab_label_dx", "tab_label_dy",
                                 "c_tab_sel", "c_tab_hover"]),
-        "header": ("Tab Line", ["header_y", "header_line", "c_header"]),
-        "titles": ("Group Titles", ["title_size", "title_base", "c_text"]),
-        "seps": ("Separators", ["sep_w", "sep_top", "sep_h", "group_gap", "c_sep"]),
-        "panel": ("Ribbon Background & Border", ["panel_h", "panel_r", "panel_border", "right_pad",
+        "header": ("Sekme çizgisi", ["header_y", "header_line", "c_header"]),
+        "titles": ("Grup başlıkları", ["title_size", "title_base", "c_text"]),
+        "seps": ("Ayraçlar", ["sep_w", "sep_top", "sep_h", "group_gap", "c_sep"]),
+        "panel": ("Şerit zemini ve bordürü", ["panel_h", "panel_r", "panel_border", "right_pad",
                                               "c_panel", "c_panel_border"]),
         "logo": ("Logo", ["logo_scale", "logo_dx", "logo_dy"]),
-        "gaps": ("Spacing", ["pad_left", "group_gap", "big_gap", "small_gap", "pill_gap",
+        "gaps": ("Boşluklar", ["pad_left", "group_gap", "big_gap", "small_gap", "pill_gap",
                                "small_row_gap", "pill_row_gap", "content_top", "pill_top", "figma_exact",
                             "finish_left"]),
-        "menu": ("Dropdown Menu", ["menu_size", "menu_row", "menu_icon_x", "menu_label_x", "menu_r",
+        "menu": ("Açılır menü", ["menu_size", "menu_row", "menu_icon_x", "menu_label_x", "menu_r",
                                  "c_menu", "c_menu_border"]),
-        "tip": ("Tooltip", ["tip_title_size", "tip_size", "menu_r", "c_menu", "c_menu_border"]),
+        "tip": ("İpucu", ["tip_title_size", "tip_size", "menu_r", "c_menu", "c_menu_border"]),
     }
-    for k, kn in (("big", "Large"), ("small", "Small"), ("pill", "Pill")):
-        f[f"shape:{k}"] = (f"{kn} Buttons: Size, Corner, Border", [f"{k}_w", f"{k}_h", f"{k}_r", f"{k}_border"])
-        f[f"label:{k}"] = (f"{kn} Buttons: Label", [f"{k}_label_size", f"{k}_label_dx", f"{k}_label_dy",
+    for k, kn in (("big", "Büyük"), ("small", "Küçük"), ("pill", "Hap")):
+        f[f"shape:{k}"] = (f"{kn} düğmeler: ölçü, köşe, bordür", [f"{k}_w", f"{k}_h", f"{k}_r", f"{k}_border"])
+        f[f"label:{k}"] = (f"{kn} düğmeler: yazı", [f"{k}_label_size", f"{k}_label_dx", f"{k}_label_dy",
                                                      "c_text_big" if k == "big" else "c_text"])
-        f[f"icon:{k}"] = (f"{kn} Buttons: Icon", [f"{k}_icon_scale", f"{k}_icon_dx", f"{k}_icon_dy",
+        f[f"icon:{k}"] = (f"{kn} düğmeler: ikon", [f"{k}_icon_scale", f"{k}_icon_dx", f"{k}_icon_dy",
                                                     f"{k}_icon_weight", "c_icon"])
         gaps = [f"{k}_gap"] + {"big": [], "small": ["small_row_gap"], "pill": ["pill_row_gap", "pill_top"]}[k]
-        f[f"gaps:{k}"] = (f"{kn} Buttons: Spacing", gaps + ["pad_left", "group_gap", "content_top", "figma_exact",
+        f[f"gaps:{k}"] = (f"{kn} düğmelerin aralıkları", gaps + ["pad_left", "group_gap", "content_top", "figma_exact",
                                                             "finish_left"])
     return f
 

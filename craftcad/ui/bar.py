@@ -150,7 +150,7 @@ def _an(mode, label, icon, title, tip):
 
 
 def _plane(axis, label, icon, key):
-    names = {2: "XY (normal Z)", 1: "XZ (normal Y)", 0: "YZ (normal X)"}
+    names = {2: "XY (Z'ye dik)", 1: "XZ (Y'ye dik)", 0: "YZ (X'e dik)"}
 
     def ok():
         e = E()
@@ -159,85 +159,85 @@ def _plane(axis, label, icon, key):
         return (True, "") if e.dim3 else (False, "Yalnızca 3B taslakta")
     return Item(f"plane_{axis}", label, icon, ("plane", axis),
                 "Çalışma düzlemini seçer, sonra derinlik (fare / sayı). Taslak yoksa yeni 3B taslak açar",
-                key, enabled=ok, title="Work Plane " + names[axis],
+                key, enabled=ok, title="Çalışma düzlemi " + names[axis],
                 active=lambda: E() is not None and E().dim3 and E().wp_axis == axis)
 
 
 def draw_items():
     """Figma'daki Draw sekmesi: tasarım kimliği -> (düğme, Figma ikonu kalsın mı, yazısı kalsın mı)."""
     return {
-        "Select": (_tool("SELECT", "Select", "select", "Select"), True, True),
-        "Line": (_tool("LINE", "Line", "line", "Line"), True, True),
-        "Arc": (Item("arc", "Arc", "arc", title="Arc", variants=[
-            _tool("ARC", "Center arc", "arc", "Center Arc"),
-            _soon("arc3", "3 point arc", "arc3", "3-Point Arc"),
-            _soon("arctan", "Tangent arc", "arctan", "Tangent Arc")]), True, True),
-        "Circle": (Item("circle", "Circle", "circle", title="Circle", variants=[
-            _tool("CIRCLE", "Circle 2 pt", "circle-2pt", "Center & Point Circle"),
-            _soon("circle3", "Circle 3 pt", "circle-3pt", "3-Point Circle")]), True, True),
-        "Recta.": (_soon("rect", "Recta.", "rectangle", "Rectangle"), True, True),
-        "Polyg.": (_soon("polygon", "Polyg.", "polygon", "Polygon"), True, True),
-        "Slot": (_soon("slot", "Slot", "slot", "Slot"), True, True),
+        "Select": (_tool("SELECT", "Select", "select", "Seç"), True, True),
+        "Line": (_tool("LINE", "Line", "line", "Çizgi"), True, True),
+        "Arc": (Item("arc", "Arc", "arc", title="Yay", variants=[
+            _tool("ARC", "Center arc", "arc", "Merkezli yay"),
+            _soon("arc3", "3 point arc", "arc3", "3 noktalı yay"),
+            _soon("arctan", "Tangent arc", "arctan", "Teğet yay")]), True, True),
+        "Circle": (Item("circle", "Circle", "circle", title="Daire", variants=[
+            _tool("CIRCLE", "Circle 2 pt", "circle-2pt", "Merkez ve çap noktası"),
+            _soon("circle3", "Circle 3 pt", "circle-3pt", "3 noktalı daire")]), True, True),
+        "Recta.": (_soon("rect", "Recta.", "rectangle", "Dikdörtgen"), True, True),
+        "Polyg.": (_soon("polygon", "Polyg.", "polygon", "Çokgen"), True, True),
+        "Slot": (_soon("slot", "Slot", "slot", "Kanal"), True, True),
         "Spline": (Item("spline", "Spline", "spline", title="Spline", variants=[
-            _tool("FITSPLINE", "Spline", "spline", "Fit-Point Spline"),
-            _tool("SPLINE", "CV Spline", "cvspline", "Control-Vertex Spline")]), True, True),
-        "Point": (_soon("point", "Point", "point", "Point"), True, True),
-        "Text": (_soon("text", "Text", "text", "Text"), True, True),
-        "Mirror": (_soon("mirror", "Mirror", "mirror", "Mirror"), True, True),
-        "Delete": (_cmd("delete", "Delete", "delete", "DELETE", "Delete", "Seçili öğeyi ya da düğümü siler",
+            _tool("FITSPLINE", "Spline", "spline", "Noktalardan geçen spline"),
+            _tool("SPLINE", "CV Spline", "cvspline", "Kontrol noktalı spline (CV)")]), True, True),
+        "Point": (_soon("point", "Point", "point", "Nokta"), True, True),
+        "Text": (_soon("text", "Text", "text", "Metin"), True, True),
+        "Mirror": (_soon("mirror", "Mirror", "mirror", "Ayna"), True, True),
+        "Delete": (_cmd("delete", "Delete", "delete", "DELETE", "Sil", "Seçili öğeyi ya da düğümü siler",
                         "Del / X"), True, True),
-        "Divide": (_soon("divide", "Divide", "divide", "Divide"), True, True),
-        "Trim": (_soon("trim", "Trim", "trim", "Trim"), True, True),
-        "Fillet": (_soon("fillet", "Fillet", "fillet", "Fillet"), True, True),
-        "Offset": (_soon("offset", "Offset", "offset", "Offset"), True, True),
-        "Pat. Circ.": (_soon("pat_circ", "Pat. Circ.", "pattern-circle", "Circular Pattern"), True, True),
-        "Pat. Rec.": (_soon("pat_rect", "Pat. Rec.", "pattern-rectangle", "Rectangular Pattern"), True, True),
-        "Plane": (Item("plane", "Plane", "plane", title="Work Plane", flyout_only=True,
+        "Divide": (_soon("divide", "Divide", "divide", "Böl"), True, True),
+        "Trim": (_soon("trim", "Trim", "trim", "Buda"), True, True),
+        "Fillet": (_soon("fillet", "Fillet", "fillet", "Köşe yuvarla"), True, True),
+        "Offset": (_soon("offset", "Offset", "offset", "Ötele"), True, True),
+        "Pat. Circ.": (_soon("pat_circ", "Pat. Circ.", "pattern-circle", "Dairesel desen"), True, True),
+        "Pat. Rec.": (_soon("pat_rect", "Pat. Rec.", "pattern-rectangle", "Dikdörtgen desen"), True, True),
+        "Plane": (Item("plane", "Plane", "plane", title="Çalışma düzlemi", flyout_only=True,
                        tip="3B: çalışma düzlemini ve derinliğini seçer (X / Y / Z tuşları da)",
                        variants=[_plane(2, "XY plane", "plane_xy", "Z"),
                                  _plane(1, "XZ plane", "plane_xz", "Y"),
                                  _plane(0, "YZ plane", "plane_yz", "X")]), True, True),
-        "Rotate": (_xform("rotate", "Rotate", "rotate", "ROTATE", "R", "Rotate",
+        "Rotate": (_xform("rotate", "Rotate", "rotate", "ROTATE", "R", "Döndür",
                           "Seçili düğümleri döndürür"), True, True),
-        "Divide_2": (_cmd("project", "Project", "project", "PROJECT", "Project",
+        "Divide_2": (_cmd("project", "Project", "project", "PROJECT", "İzdüşür",
                           "Seçili eğri ve düğümleri referans mesh'e izdüşürür (kesin spline olur)",
                           enabled=_edit3d_ok), True, False),
-        "Copy": (_soon("copy", "Copy", "copy", "Copy"), True, True),
-        "Constr.": (_tool("CONS", "Constr.", "constraction", "Construction Geometry"), True, True),
-        "Move": (_xform("move", "Move", "move", "MOVE", "G", "Move",
+        "Copy": (_soon("copy", "Copy", "copy", "Kopyala"), True, True),
+        "Constr.": (_tool("CONS", "Constr.", "constraction", "Yardımcı geometri"), True, True),
+        "Move": (_xform("move", "Move", "move", "MOVE", "G", "Taşı",
                         "Seçili düğümleri taşır (Blender gibi X / Y / Z, sayı)"), True, True),
-        "Visible.": (_soon("visible", "Visible.", "invisible", "Show / Hide Construction"), True, True),
-        "Snap": (_cmd("snap", "Snap", "snap", "SNAP", "Snap to Reference",
+        "Visible.": (_soon("visible", "Visible.", "invisible", "Yardımcıları gizle / göster"), True, True),
+        "Snap": (_cmd("snap", "Snap", "snap", "SNAP", "Referansa yakala",
                       "Çizerken imleç referans mesh'in yüzeyine yakalanır", "Shift+Tab",
                       active=lambda: E() is not None and getattr(E(), "ref_snap", False),
                       enabled=_edit3d_ok), True, True),
-        "Tangent": (_tool("TANGENT", "Tangent", "tangent", "Tangent (G1)"), True, True),
-        "Paralel": (_tool("PARALLEL", "Paralel", "paralel", "Parallel"), True, True),
-        "Equal": (_tool("EQUAL", "Equal", "equal", "Equal"), True, True),
-        "Vertical": (_hv("vertical", "Vertical", "vertical", "Vertical"), True, True),
-        "Horizont.": (_hv("horizontal", "Horizont.", "horizontal", "Horizontal"), True, True),
-        "Coinciden.": (_soon("coincident", "Coinciden.", "coinciden", "Coincident",
+        "Tangent": (_tool("TANGENT", "Tangent", "tangent", "Teğet (G1)"), True, True),
+        "Paralel": (_tool("PARALLEL", "Paralel", "paralel", "Paralel"), True, True),
+        "Equal": (_tool("EQUAL", "Equal", "equal", "Eşit"), True, True),
+        "Vertical": (_hv("vertical", "Vertical", "vertical", "Dikey"), True, True),
+        "Horizont.": (_hv("horizontal", "Horizont.", "horizontal", "Yatay"), True, True),
+        "Coinciden.": (_soon("coincident", "Coinciden.", "coinciden", "Çakışık",
                              "Düğüm düğüme yakalanınca zaten birleşir; ayrı kısıt sonra"), True, True),
-        "Concentr.": (_soon("concentric", "Concentr.", "concentr", "Concentric"), True, True),
-        "Equal_2": (_tool("SMOOTH", "Smooth", "smooth", "Smooth (G2)"), False, False),
-        "Perpendi.": (_tool("PERP", "Perpendi.", "perpendi", "Perpendicular"), True, True),
-        "Radius": (_tool("DIM", "Dimens.", "radius", "Dimension"), True, False),
-        "Collinear": (_soon("collinear", "Collinear", "collinear", "Collinear"), True, True),
-        "Midpoint": (_tool("MIDPOINT", "Midpoint", "midpoint", "Midpoint"), True, True),
-        "Fix/Lock": (_tool("FIX", "Fix/Lock", "fix-lock", "Fix / Lock"), True, True),
-        "Point on.": (_tool("POINT_ON", "Point on.", "point-on", "Point On"), True, True),
-        "Midpoint_2": (_tool("JUNCTION", "Junction", "junction", "Junction Continuity"), False, False),
+        "Concentr.": (_soon("concentric", "Concentr.", "concentr", "Eş merkezli"), True, True),
+        "Equal_2": (_tool("SMOOTH", "Smooth", "smooth", "Pürüzsüz (G2)"), False, False),
+        "Perpendi.": (_tool("PERP", "Perpendi.", "perpendi", "Dik"), True, True),
+        "Radius": (_tool("DIM", "Dimens.", "radius", "Ölçü"), True, False),
+        "Collinear": (_soon("collinear", "Collinear", "collinear", "Doğrudaş"), True, True),
+        "Midpoint": (_tool("MIDPOINT", "Midpoint", "midpoint", "Orta nokta"), True, True),
+        "Fix/Lock": (_tool("FIX", "Fix/Lock", "fix-lock", "Sabitle"), True, True),
+        "Point on.": (_tool("POINT_ON", "Point on.", "point-on", "Üzerinde"), True, True),
+        "Midpoint_2": (_tool("JUNCTION", "Junction", "junction", "Birleşim sürekliliği"), False, False),
         "Finish": (Item("finish", "Finish", "finish", ("exit", True),
                         "Kuralları denetler; hata yoksa taslağı bitirir", "Enter", enabled=_edit_ok,
-                        title="Finish", special="finish"), True, True),
+                        title="Bitir", special="finish"), True, True),
         "Dismis": (Item("dismiss", "Dismis", "dismis", ("exit", False),
                         "Düzenlemeden çıkar; taslak bitmemiş sayılır", "Esc", enabled=_edit_ok,
-                        title="Dismiss", special="dismiss"), True, True),
+                        title="Kapat", special="dismiss"), True, True),
     }
 
 
 # Draw sekmesine eklenen hap sütunu (tasarımda yer yoktu): Figma'daki hap aralığıyla
-DRAW_EXTRA = [lambda: _tool("ONPLANE", "On plane", "onplane", "On Plane")]
+DRAW_EXTRA = [lambda: _tool("ONPLANE", "On plane", "onplane", "Düzlem üstünde")]
 
 
 def other_tabs():
@@ -246,65 +246,65 @@ def other_tabs():
         ("Create", "big", [
             Item("surf_pick", "Edges", "surf_edges", ("op", "craftcad.surface_pick"),
                  "Kenar eğrilerine tıklayarak yüzey kurar (Coons / Gordon)", enabled=_no_edit,
-                 title="Surface from Edges"),
+                 title="Kenarlardan yüzey"),
             Item("surf_net", "Netw.", "network", ("op", "craftcad.surface_network"),
-                 "Seçili taslaklardaki eğri ağından yüzey kurar", enabled=_no_edit, title="Surface from Network"),
+                 "Seçili taslaklardaki eğri ağından yüzey kurar", enabled=_no_edit, title="Ağdan yüzey"),
             Item("example", "Demo", "example", ("op", "craftcad.example_network"),
-                 "3 × 3 eğrili örnek ağ oluşturur", enabled=_no_edit, title="Example Network")]),
+                 "3 × 3 eğrili örnek ağ oluşturur", enabled=_no_edit, title="Örnek ağ")]),
         ("Edit", "big", [
             Item("rebuild", "Update", "rebuild", ("op", "craftcad.surface_rebuild"),
                  "Seçili yüzeyi kaynak taslaklarından yeniden kurar", enabled=_surface_active,
-                 title="Rebuild"),
+                 title="Yeniden kur"),
             Item("match", "Match", "match", ("sidebar",),
                  "Komşu yamaya G1 / G2 uyumu: Yüzey panelinde komşu başına (N paneli açılır)",
-                 enabled=_surface_active, title="Continuity Match")]),
+                 enabled=_surface_active, title="Süreklilik uyumu")]),
         ("Analysis", "big", [
-            _an("NONE", "Off", "an_off", "Analysis Off", "Analizi kapatır"),
+            _an("NONE", "Off", "an_off", "Analiz kapalı", "Analizi kapatır"),
             _an("ZEBRA", "Zebra", "zebra", "Zebra", "Yansıma şeritleri: kırık şerit G0, köşeli şerit G1"),
-            _an("GAUSS", "Gauss", "gauss", "Gaussian Curvature", "Gauss eğriliği (kesin türevlerden)"),
-            _an("MEAN", "Mean", "mean", "Mean Curvature", "Ortalama eğrilik (kesin türevlerden)"),
-            _an("DEV", "Deviat.", "deviation", "Deviation", "Yüzeyin referans mesh'ten işaretli uzaklığı")]),
+            _an("GAUSS", "Gauss", "gauss", "Gauss eğriliği", "Gauss eğriliği (kesin türevlerden)"),
+            _an("MEAN", "Mean", "mean", "Ortalama eğrilik", "Ortalama eğrilik (kesin türevlerden)"),
+            _an("DEV", "Deviat.", "deviation", "Sapma", "Yüzeyin referans mesh'ten işaretli uzaklığı")]),
         ("Reference", "big", [
             Item("ref_set", "Ref.", "ref_set", ("op", "craftcad.ref_set", {"state": True}),
-                 "Seçili mesh'leri referans yapar (retopoloji kalıbı)", title="Set Reference"),
+                 "Seçili mesh'leri referans yapar (retopoloji kalıbı)", title="Referans yap"),
             Item("ref_clear", "Clear", "ref_clear", ("op", "craftcad.ref_set", {"state": False}),
-                 "Seçili mesh'lerin referanslığını kaldırır", title="Clear Reference")]),
+                 "Seçili mesh'lerin referanslığını kaldırır", title="Referansı kaldır")]),
     ]
     solid = [
         ("Create", "big", [_soon(i, n, i, t, why=SOLID_SOON) for i, n, t in (
-            ("extrude", "Extr.", "Extrude"), ("revolve", "Revol.", "Revolve"), ("loft", "Loft", "Loft"),
-            ("sweep", "Sweep", "Sweep"), ("shell", "Shell", "Shell"))]),
+            ("extrude", "Extr.", "Uzat"), ("revolve", "Revol.", "Döndürerek"), ("loft", "Loft", "Loft"),
+            ("sweep", "Sweep", "Süpür"), ("shell", "Shell", "Kabuk"))]),
         ("Boolean", "big", [_soon(i, n, i, t, why=SOLID_SOON) for i, n, t in (
-            ("union", "Union", "Union"), ("subtract", "Subtr.", "Subtract"), ("intersect", "Inters.", "Intersect"))]),
+            ("union", "Union", "Birleşim"), ("subtract", "Subtr.", "Çıkar"), ("intersect", "Inters.", "Kesişim"))]),
     ]
     setting = [
         ("Sketch View", "big", [
-            _cmd("comb", "Comb", "comb", "COMB", "Curvature Comb", "Eğrilik tarağını açar / kapatır", "C",
+            _cmd("comb", "Comb", "comb", "COMB", "Eğrilik tarağı", "Eğrilik tarağını açar / kapatır", "C",
                  active=lambda: E() is not None and E().comb),
-            _cmd("align", "Align", "align", "ALIGN", "Align View",
+            _cmd("align", "Align", "align", "ALIGN", "Görünümü hizala",
                  "Görünümü taslak / çalışma düzlemine çevirir", "B"),
             Item("issues", "Issues", "issues", ("issues",), "Kural hatalarını kırmızıyla gösterir / gizler",
-                 enabled=_edit_ok, active=lambda: E() is not None and E().show_issues, title="Issues")]),
+                 enabled=_edit_ok, active=lambda: E() is not None and E().show_issues, title="Hatalar")]),
         ("Interface", "big", [
             Item("gizmo", "Gizmo", "gizmo", ("gizmo",), "Düğüm taşıma gizmosunu gösterir / gizler", "Ctrl+`",
                  active=_gizmo_on, title="Gizmo"),
             Item("sidebar", "Panel", "panel", ("sidebar",), "Sağ paneli (N) açar / kapatır: CraftCAD sekmesi",
-                 "N", active=_sidebar_on, title="Sidebar"),
+                 "N", active=_sidebar_on, title="Yan panel"),
             Item("help", "Keys", "keys", ("sidebar",), "Kısayol listesi: N panelinde CraftCAD: Kısayollar",
-                 title="Shortcuts")]),
+                 title="Kısayollar")]),
         ("Theme", "big", [
             Item("theme_edit", "Edit", "theme_edit", ("theme_edit",),
                  "Şeridin görünüşünü düzenler: ölçüler, yazılar, boşluklar, ikonlar, renkler (N paneli: "
                  "CraftCAD › Tema). Açıkken düğmeye tıklamak onu seçer; düğme başına ayar ve ikon değişimi",
-                 active=lambda: STATE["theme_edit"], title="Edit Theme"),
+                 active=lambda: STATE["theme_edit"], title="Temayı düzenle"),
             Item("theme_export", "Export", "theme_export", ("op", "craftcad.theme_export"),
                  "Temayı (kullanıcı ikonlarıyla birlikte) bir .json dosyasına kaydeder",
-                 title="Export Theme"),
+                 title="Temayı dışa aktar"),
             Item("theme_import", "Import", "theme_import", ("op", "craftcad.theme_import"),
-                 "Bir tema dosyasını (.json) yükler", title="Import Theme"),
+                 "Bir tema dosyasını (.json) yükler", title="Temayı içe aktar"),
             Item("theme_reset", "Reset", "theme_reset", ("op", "craftcad.theme_reset"),
                  "Bütün tema ayarlarını Figma tasarımına döndürür (kullanıcı ikonları kalır)",
-                 title="Reset Theme")]),
+                 title="Temayı sıfırla")]),
     ]
     return {"SURFACE": surface, "SOLID": solid, "SETTING": setting}
 
@@ -595,7 +595,7 @@ def _draw():
             _draw_tooltip(lay, region, lay.s)
         tx0, ty0, tx1, ty1 = lay.toggle
         if _hovered(region, "toggle", None):
-            _tip(tx1 - 230 * ui, ty0 - 6 * ui, ui, ["CraftCAD Ribbon", "Şeridi açar / kapatır"], None)
+            _tip(tx1 - 230 * ui, ty0 - 6 * ui, ui, ["CraftCAD şeridi", "Şeridi açar / kapatır"], None)
     finally:
         gpu.state.blend_set("NONE")
 
