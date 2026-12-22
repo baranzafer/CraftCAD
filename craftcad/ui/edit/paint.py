@@ -109,7 +109,7 @@ class Paint:
     def draw_comb(self):
         """Eğrilik tarağı: diş boyu eğrilikle orantılı, en uzun diş taslak boyutunun %15'i.
         Diş, eğrilik merkezinin karşı yönüne çizilir (2B'de işaretli, 3B'de eğrilik vektörü)."""
-        from ..core import nurbs
+        from ...core import nurbs
         combs = {}
         for eid, e in self.sk.entities.items():
             if not self.dim3:
@@ -144,7 +144,7 @@ class Paint:
         if self.tool in SPLINE_TOOLS and self.stage:
             pts = [self.sk.points[p] for p in self.stage] + [self.cursor]
             if len(pts) >= 2:
-                from ..core import nurbs
+                from ...core import nurbs
                 c = nurbs.make_curve(SPLINE_TOOLS[self.tool], pts)
                 draw.lines(draw.polyline_pairs([self.world(q) for q in c.sample(120)]),
                            draw.PREVIEW, 2.0)

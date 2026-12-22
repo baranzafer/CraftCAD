@@ -1,5 +1,14 @@
 # Değişiklikler
 
+## 0.3.21 — Düzeltme: 3B taslakta açılış hatası
+
+- **Hata (0.3.20):** "3B taslak" düğmesine basınca `ImportError: cannot import name 'gizmo'`.
+  Bölmede taşınan metotların içindeki importlar eski klasöre göre yazılıydı (`from . import
+  gizmo`); dosyalar bir alt klasöre (`ui/edit/`) inince yanlış yeri gösterdiler. Dokuz satır
+  düzeltildi (gizmo, transform, çekirdekten nurbs / project / constraints3d / Sketch).
+- **Yeni test:** paketteki bütün göreli importlar, metot içindekiler dahil, önceden çözülüp
+  denetlenir. Bu test 0.3.20'deki dokuz hatanın hepsini yakalıyor.
+
 ## 0.3.20 — Temizlik: tasarım katmanı silindi, düzenleme kodu konulara bölündü
 
 - **Silinenler (kullanıcının isteği):** 0.3.8–0.3.19 arasında yapılan bütün tasarım işleri.

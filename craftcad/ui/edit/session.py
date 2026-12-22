@@ -198,7 +198,7 @@ class CRAFTCAD_OT_sketch_edit(View, Actions, Space3D, Paint, bpy.types.Operator)
             self.say(message, err)
 
     def load_state(self, j):
-        from ..core.model import Sketch
+        from ...core.model import Sketch
         self.stage_new = set()
         self.sk = Sketch.from_json(j)
         self.reset_stage()
@@ -294,7 +294,7 @@ class CRAFTCAD_OT_sketch_edit(View, Actions, Space3D, Paint, bpy.types.Operator)
                 and self.drag_pid is None:
             return {"PASS_THROUGH"}
 
-        from . import gizmo
+        from .. import gizmo
         part = gizmo.part_at(self.region, self.rv3d, mx, my) \
             if self.drag_pid is None and self.depth is None else None
         if event.type == "MOUSEMOVE" and gizmo.HOVER[0] != part:
@@ -402,7 +402,7 @@ class CRAFTCAD_OT_sketch_edit(View, Actions, Space3D, Paint, bpy.types.Operator)
             self.start_depth("XYZ".index(t), base, mx, my)
             return True
         if t in ("G", "R", "S") and not (event.ctrl or event.alt or event.shift or self.typed):
-            from .transform import selected_pids    # Blender: Taşı / Döndür / Ölçekle
+            from ..transform import selected_pids    # Blender: Taşı / Döndür / Ölçekle
             if not selected_pids(self):
                 self.say("Önce Seç aracıyla düğüm ya da öğe seçin", True)
                 return True
@@ -416,7 +416,7 @@ class CRAFTCAD_OT_sketch_edit(View, Actions, Space3D, Paint, bpy.types.Operator)
             self.adv_level = 2 if self.adv_level == 1 else 1
             return True
         if t == "ACCENT_GRAVE" and event.ctrl:
-            from . import gizmo
+            from .. import gizmo
             gizmo.SHOW[0] = not gizmo.SHOW[0]
             self.say("Gizmo " + ("açık" if gizmo.SHOW[0] else "kapalı"))
             return True

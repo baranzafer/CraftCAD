@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "craftcad"
-version = "0.3.20"
+version = "0.3.21"
 name = "CraftCAD"
 tagline = "Çizim öncelikli CAD: kesin taslak, kurallar ve yüzeyler"
 maintainer = "Zafer <baranzafer@outlook.com>"

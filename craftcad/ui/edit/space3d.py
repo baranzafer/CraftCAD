@@ -52,7 +52,7 @@ class Space3D:
 
     def project_selected(self):
         """Seçili eğri ve düğümleri referans yüzeye izdüşürür; eğriler kesin geçiş spline'ı olur."""
-        from ..core import project
+        from ...core import project
         if not self.dim3:
             self.say("İzdüşüm 3B taslakta", True)
             return True

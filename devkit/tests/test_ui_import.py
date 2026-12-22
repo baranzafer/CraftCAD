@@ -48,3 +48,40 @@ def test_no_design_layer_left():
     ui_dir = ROOT / "craftcad" / "ui"
     for gone in ("bar.py", "theme.py", "svgr.py", "iconset.py", "figma", "icons"):
         assert not (ui_dir / gone).exists(), gone
+
+
+def test_all_relative_imports_resolve():
+    """Bütün göreli importlar (metot içindekiler dahil) gerçek bir modüle ve ada çıkar.
+
+    Metot içindeki importlar ancak o metot çalışınca denenir; bu test hepsini önceden çözer."""
+    import ast
+    import importlib
+    _ui()
+    pkg_root = ROOT / "craftcad"
+    bad = []
+    for f in sorted(pkg_root.rglob("*.py")):
+        rel = f.relative_to(ROOT).with_suffix("")
+        parts = list(rel.parts)
+        if parts[-1] == "__init__":
+            parts = parts[:-1]
+            base = parts
+        else:
+            base = parts[:-1]
+        for n in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
+            if not isinstance(n, ast.ImportFrom) or not n.level:
+                continue
+            up = base[:len(base) - (n.level - 1)] if n.level > 1 else base
+            target = ".".join(up + ([n.module] if n.module else []))
+            try:
+                mod = importlib.import_module(target)
+            except Exception as ex:
+                bad.append(f"{f.relative_to(ROOT)}:{n.lineno} {target}: {ex}")
+                continue
+            for a in n.names:
+                if a.name == "*" or hasattr(mod, a.name):
+                    continue
+                try:
+                    importlib.import_module(target + "." + a.name)
+                except Exception:
+                    bad.append(f"{f.relative_to(ROOT)}:{n.lineno} {target}.{a.name} yok")
+    assert not bad, "\n".join(bad)

@@ -117,7 +117,7 @@ class View:
         if hover[0] == "XP":
             val = store.ext_point(self.obj, src, hover[2])
             return tuple(val), "ext_point", val, {"src": [hover[1], hover[2]]}
-        from ..core import constraints3d
+        from ...core import constraints3d
         cur = store.ext_curve(self.obj, src, hover[2])
         q, _ = constraints3d.closest_on(cur, raw)
         return tuple(q), "ext_on", None, {"curve": cur, "src": [hover[1], hover[2]]}
@@ -125,7 +125,7 @@ class View:
     def nearest_on(self, eid, xy):
         if self.dim3:
             e = self.sk.entities[eid]
-            from ..core import constraints3d
+            from ...core import constraints3d
             cur = {"kind": e["type"], "pts": [self.sk.points[p] for p in e["p"]],
                    "degree": e.get("degree", 3)}
             return constraints3d.closest_on(cur, xy)[0]

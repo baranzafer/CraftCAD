@@ -6,7 +6,7 @@ Bu dosya, Claude ile yürütülen geliştirme sohbetinin devir notudur. Başka b
 > `baranzafer/CraftCAD` deposundaki `DEVAM.md`, `DEGISIKLIKLER.md` ve `TASARIM.md`'yi oku ve
 > kaldığımız yerden devam et.
 
-Son durum: **0.3.20** (2026-12-22): eklenti temize çekildi. Tasarım katmanı (Figma şeridi, tema, ikon seti / düzenleyici, araç çubuğu) tamamen silindi; araçlar N panelinde ve düzenlerken araç satırında, Blender'ın hazır ikonlarıyla. Taslak düzenleme operatörü `ui/edit/` paketine bölündü (mantık birebir). Çekirdekte (`core/`) yalnız biçim düzeltmesi (kullanılmayan bir import, bir satır kırılımı); hesap değişmedi. 0.3.18: yamaların yönü tutarlı. 0.3.17: düğümde ortak teğet düzlem kısıtı.
+Son durum: **0.3.21** (2026-12-22): 0.3.20'nin metot içi import hatası düzeltildi (3B taslak açılmıyordu); bütün göreli importları denetleyen test eklendi. **0.3.20**: eklenti temize çekildi. Tasarım katmanı (Figma şeridi, tema, ikon seti / düzenleyici, araç çubuğu) tamamen silindi; araçlar N panelinde ve düzenlerken araç satırında, Blender'ın hazır ikonlarıyla. Taslak düzenleme operatörü `ui/edit/` paketine bölündü (mantık birebir). Çekirdekte (`core/`) yalnız biçim düzeltmesi (kullanılmayan bir import, bir satır kırılımı); hesap değişmedi. 0.3.18: yamaların yönü tutarlı. 0.3.17: düğümde ortak teğet düzlem kısıtı.
 
 ## Çalışma kuralları (kullanıcının kalıcı istekleri)
 
