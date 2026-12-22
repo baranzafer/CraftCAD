@@ -15,7 +15,6 @@ Ortak düğüm vektörleri deri düğümlerini içerdiği için L1, L2 ve T ayn�
 ifade edilir; sonuç tek bir B-spline yüzeydir (3 × 3 derece, iç süreklilik C2).
 """
 
-import math
 
 import numpy as np
 

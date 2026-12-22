@@ -94,7 +94,7 @@ class CRAFTCAD_OT_surface_pick(bpy.types.Operator):
             context.area.tag_redraw()
         if event.type in ("LEFTMOUSE", "RIGHTMOUSE", "MOUSEMOVE") and \
                 draw.over_ui(self.area, event):
-            return {"PASS_THROUGH"}                 # şerit ve panel tıkları onlara gider
+            return {"PASS_THROUGH"}                 # araç satırı ve panel tıkları onlara gider
         if event.type == "MOUSEMOVE":
             self.hover = self.pick(context, event.mouse_region_x, event.mouse_region_y)
             return {"RUNNING_MODAL"}

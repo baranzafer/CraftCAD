@@ -1,5 +1,32 @@
 # Değişiklikler
 
+## 0.3.20 — Temizlik: tasarım katmanı silindi, düzenleme kodu konulara bölündü
+
+- **Silinenler (kullanıcının isteği):** 0.3.8–0.3.19 arasında yapılan bütün tasarım işleri.
+  - Figma şeridi (GPU ile çizilen bant, sekmeler, açılır menüler, üst çubuktaki CR düğmesi).
+  - Şerit teması ve tema paneli.
+  - Figma SVG'leri, IBM Plex yazı tipi, SVG rasterleyici, TTF okuyucu.
+  - Gri tonlu ikon seti, Blender'da ikon düzenleyici, .json ikon dışa / içe aktarma.
+  - Sol araç çubuğundaki taslak araçları.
+  - Bunlara ait geliştirme araçları ve testler.
+  - Eklenti yaklaşık 5.000 satır ve 1,6 MB küçüldü. Geçmişi git'te duruyor.
+- **Arayüz artık yalnız Blender'ın kendi öğeleri:**
+  - N panelinde CraftCAD sekmesi: taslak, kısayollar, yüzey, referans.
+  - Düzenlerken araç satırında taslak araçları: Bitir / Kapat, Oluştur, Değiştir, Referans (3B),
+    Kısıtla, İncele. Hepsi Blender'ın düğmeleri ve hazır ikonları, Türkçe yazılarla.
+  - Kısayollar, sol alttaki araç ve ipucu bilgisi, düğüm taşıma gizmosu aynen duruyor.
+- **Kod düzeni:**
+  - 1.600 satırlık taslak düzenleme dosyası `ui/edit/` paketine bölündü: tanımlar, oturum,
+    imleç ve yakalama, tıklar, 3B derinlik ve referans, çizim.
+  - Metotlar birebir taşındı: 75 fonksiyon eskisiyle sözdizim ağacı düzeyinde aynı.
+  - `ui/__init__.py` yalnız kayıt yapıyor; komutlar `sketch_ops.py`'de, paneller `panels.py`'de.
+  - Yinelenen bir yardımcı (ekranda parçaya uzaklık) tek yerde toplandı.
+- **Çekirdek (çizim, çözücü, ağ, yüzey, uyum, analiz) değişmedi.** Yalnız kullanılmayan bir
+  import silindi ve bir satır kırılımı düzeltildi. Çekirdek testleri değişmeden geçiyor; kesinlik
+  ilkesine dokunulmadı.
+- Yeni test: Blender katmanını sahte bpy ile içe aktaran duman testi. Sınıfların tam olduğunu
+  ve düzenleme operatörünün parçalarının çakışmadığını denetler.
+
 ## 0.3.19 — Blender arayüzüne dönüş: araç çubuğu, araç satırı ve kullanıcının gri tonlu ikonları
 
 - **Özel (GPU) şerit varsayılan olarak kapalı.** Arayüz yine Blender'ın kendi öğeleriyle

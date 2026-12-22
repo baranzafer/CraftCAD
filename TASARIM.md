@@ -123,13 +123,12 @@ uzaklığı "Sapma" analiziyle renkle ve sayıyla gösterilir; bilgi verir, kap�
 | 0.0.3 | 3B taslak; düzlem üstünde, delme, eksene paralel; düğüm sürekliliği | Örnek ağ hatasız |
 | **0.1.0** | Ağ denetleyici; Coons ve Gordon yüzeyi; süreklilik raporu | Alan ve kenar değerleri SolidCraft ile tolerans içinde |
 | **0.2.0** | Eğri seçerek yüzey; zebra, Gauss / ortalama eğrilik; yamalar arası kenar sürekliliği ölçümü | Ortak kenarın G0 / G1 / G2'si sayıyla ve renkle |
-| **0.2.1–0.2.6** | Taslak araçları araç satırında; düğüm taşıma gizmosu (eksen okları, düzlem kutusu); görünür araç durumu ve sonraki tık ipucu | Hangi aracın seçili olduğu ve sonraki tıkın ne yapacağı her an görünür; şerit tıkı çizime geçmez |
+| **0.2.1–0.2.6** | Taslak araçları araç satırında; düğüm taşıma gizmosu (eksen okları, düzlem kutusu); görünür araç durumu ve sonraki tık ipucu | Hangi aracın seçili olduğu ve sonraki tıkın ne yapacağı her an görünür; araç satırı tıkı çizime geçmez |
 | **0.3.0** | Yamalar arası G1 / G2'yi kurma (komşu yamaya teğet / eğrilik koşullu Gordon) | Ortak kenar G2, zebra kırılmadan |
 | **0.3.17** | Düğümde ortak teğet düzlem kısıtı (3+ eğri): çok yamalı köşelerde yamalar arası G1 | Tampon örneğinde üç ortak kenar G1, açı < 0,01° |
 | **0.3.7** | Referans mesh (retopoloji): yüzeye yakalama, izdüşüm + kesin spline oturtma, yüzeyin referanstan sapması | Mesh geometriye girmez; sapma mm olarak raporlanır |
-| **0.3.8–0.3.9** | CraftCAD şeridi: kullanıcının Figma tasarımı, SVG'den birebir (kendi rasterleyici + IBM Plex dış hatları) | Draw sekmesi Figma çıktısıyla piksel karşılaştırmasında aynı |
-| **0.3.10** | Şerit teması: ölçüler, yazılar, boşluklar, ikonlar (SVG), renkler Blender'dan; varsayılanı Figma | Tema boşken Figma'yla piksel piksel aynı |
-| **0.3.19** | Blender arayüzüne dönüş: araçlar sol araç çubuğunda ve araç satırında, kullanıcının gri tonlu vektör ikonlarıyla; ikonlar Blender'da eğri olarak düzenlenir, .json ile dışa aktarılır | İkon SVG ↔ Bézier gidiş-dönüşü aynı; .dat kapsaması SVG'yle örtüşür |
+| ~~0.3.8–0.3.19~~ | Özel şerit, tema ve ikon çalışmaları: 0.3.20'de kullanıcının isteğiyle silindi (geçmişi git'te) | — |
+| **0.3.20** | Temizlik: yalnız Blender'ın kendi arayüzü; düzenleme operatörü konulara bölündü | Bölünen metotlar eskisiyle ast düzeyinde aynı; çekirdek testleri değişmeden geçer |
 | 0.4.0 | Dikme ile katı (kapalı kabuk); raylı loft | Hacim SolidCraft ile tolerans içinde |
 
 ## 6. Doğruluk hakemi: SolidCraft
@@ -145,8 +144,8 @@ davranışı** referans alınır.
   hesaplanabilir çizgilerden kusursuz yüzey) çelişiyor ya da onu zayıflatıyorsa önce riskleri
   (sezgi + SolidCraft / Inventor iş akışı) kullanıcıya bildirilir; karar ondan sonra uygulanır.
 - Arayüz Blender'ın kendi görünümündedir: eklenti Layout'ta çalışır, tema / font / çalışma
-  alanı değiştirmez. Taslak araçları sol araç çubuğunda ve düzenlerken görünümün araç
-  satırında, Blender düğmeleriyle ve kullanıcının gri tonlu ikonlarıyla; tık çizime geçmez.
+  alanı değiştirmez. Taslak araçları N panelinde ve düzenlerken görünümün araç satırında,
+  Blender'ın düğmeleri ve hazır ikonlarıyla; tık çizime geçmez. Özel tasarım katmanı yok.
 - Davranışlar Inventor / SolidWorks gibi sezgisel. Blender eksen renkleri (X kırmızı, Y yeşil,
   Z mavi). Kısayollar Blender'ınkilerle çakışmaz; Blender'ın taşıma kısayolları (G / R / S, X / Y / Z, sayı yazma, Ctrl, Shift) ve gizmosu Blender'daki gibi çalışır.
 - Her sürüm: manifestte sürüm artar, `DEGISIKLIKLER.md` güncellenir, `dist/` zip'i yenilenir,

@@ -250,13 +250,10 @@ UI_REGIONS = {"HEADER", "TOOL_HEADER", "UI", "TOOLS", "ASSET_SHELF", "ASSET_SHEL
 
 
 def over_ui(area, event):
-    """Fare alanın bir arayüz bölgesinin (şerit, N paneli) üstünde mi? Oradaki tık çizime
-    geçmemeli, düğmeye gitmeli."""
+    """Fare alanın bir arayüz bölgesinin (araç satırı, N paneli) üstünde mi? Oradaki tık
+    çizime geçmemeli, düğmeye gitmeli."""
     if area is None:
         return False
-    from . import bar
-    if bar.contains(area, event.mouse_x, event.mouse_y):
-        return True
     for r in area.regions:
         if r.type in UI_REGIONS and r.width > 1 and r.height > 1 and \
                 r.x <= event.mouse_x < r.x + r.width and r.y <= event.mouse_y < r.y + r.height:
@@ -265,7 +262,7 @@ def over_ui(area, event):
 
 
 def redraw_all():
-    """Bütün pencerelerin bütün alanlarını (şerit ve paneller dahil) yeniden çizer."""
+    """Bütün pencerelerin bütün alanlarını (araç satırı ve paneller dahil) yeniden çizer."""
     wm = bpy.context.window_manager
     for win in wm.windows if wm else ():
         for area in win.screen.areas:

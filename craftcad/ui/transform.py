@@ -115,7 +115,6 @@ class CRAFTCAD_OT_node_transform(bpy.types.Operator):
         return inv @ o, (inv.to_3x3() @ d).normalized()
 
     def view_dir(self):
-        e = self.e
         cs = self.center_screen()
         return self.ray(cs if cs is not None else self.m0)[1]
 

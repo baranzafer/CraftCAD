@@ -1,6 +1,6 @@
-"""Blender olmadan şerit kodunu içe aktarmak için sahte bpy / gpu / blf / mathutils modülleri.
+"""Blender olmadan Blender katmanını içe aktarmak için sahte bpy / gpu / blf / mathutils modülleri.
 
-Yalnız geliştirme araçları (bar_preview.py) içindir: Blender'da bu dosya hiç yüklenmez.
+Yalnız testler içindir (devkit/tests/test_ui_import.py): Blender'da bu dosya hiç yüklenmez.
 """
 
 import sys

@@ -15,6 +15,7 @@ from bpy_extras import view3d_utils
 from mathutils import Matrix, Vector
 
 from . import draw
+from .edit.defs import seg_dist
 from .transform import selected_pids
 
 AXIS_COL = ((1.0, 0.2, 0.32), (0.54, 0.86, 0.0), (0.16, 0.56, 1.0))     # Blender X / Y / Z
@@ -78,14 +79,14 @@ def part_at(region, rv3d, mx, my):
             if None in pts:
                 continue
             d = 0.0 if _inside(pts, mx, my) else min(
-                _seg_dist(mx, my, a, b) for a, b in zip(pts, pts[1:] + pts[:1]))
+                seg_dist(mx, my, a, b) for a, b in zip(pts, pts[1:] + pts[:1]))
             d = d - 0.5 if d == 0.0 else d      # içindeyken kutu öncelikli
             lim, name = PLANE_PX * ui, key
         else:
             a, b = scr(m, 0, 0, 0), scr(m, 0, 0, gz.length * 1.2)
             if a is None or b is None:
                 continue
-            d = _seg_dist(mx, my, a, b)
+            d = seg_dist(mx, my, a, b)
             lim, name = ARROW_PX * ui, "XYZ"[key]
         if d < lim and (best is None or d < best):
             best, hit = d, name
@@ -96,17 +97,11 @@ def _inside(pts, x, y):
     c = False
     j = len(pts) - 1
     for i in range(len(pts)):
-        if (pts[i].y > y) != (pts[j].y > y) and                 x < (pts[j].x - pts[i].x) * (y - pts[i].y) / (pts[j].y - pts[i].y) + pts[i].x:
+        if (pts[i].y > y) != (pts[j].y > y) and \
+                x < (pts[j].x - pts[i].x) * (y - pts[i].y) / (pts[j].y - pts[i].y) + pts[i].x:
             c = not c
         j = i
     return c
-
-
-def _seg_dist(px, py, a, b):
-    dx, dy = b.x - a.x, b.y - a.y
-    L2 = dx * dx + dy * dy
-    t = 0.0 if L2 == 0 else max(0.0, min(1.0, ((px - a.x) * dx + (py - a.y) * dy) / L2))
-    return math.hypot(a.x + t * dx - px, a.y + t * dy - py)
 
 
 class CRAFTCAD_GGT_node_move(bpy.types.GizmoGroup):

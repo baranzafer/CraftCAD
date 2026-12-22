@@ -421,7 +421,8 @@ def check(sources, only=None):
             if c["type"] not in JOIN or len(c["refs"]) != 2:
                 continue
             a, b = ((name, r) for r in c["refs"])
-            if (a in pieces) != (b in pieces) and sk.shared_end(*c["refs"]) is not None                     and not any(sk.entities[r].get("cons") for r in c["refs"]):
+            if (a in pieces) != (b in pieces) and sk.shared_end(*c["refs"]) is not None \
+                    and not any(sk.entities[r].get("cons") for r in c["refs"]):
                 # ağ eğrisi seçilmemiş bir parçayla devam ediyor: yalnızca yamanın sınırında
                 # (başka bir ağ eğrisinin düğümünde) kesilebilir; komşu yamaya G1 / G2 böyle kurulur
                 pc = pieces.get(a) or pieces.get(b)

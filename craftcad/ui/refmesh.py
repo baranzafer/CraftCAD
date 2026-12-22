@@ -141,7 +141,7 @@ class CRAFTCAD_PT_reference(bpy.types.Panel):
         col.label(text="İzdüşüm (3B taslakta seçili eğriler)")
         col.prop(sc, "craftcad_proj_dir", expand=True)
         col.prop(sc, "craftcad_proj_n")
-        lay.label(text="Yakalama: Shift+Tab · İzdüşür: şeritte", icon="SNAP_FACE")
+        lay.label(text="Yakalama: Shift+Tab · İzdüşür: araç satırında", icon="SNAP_FACE")
 
 
 def _on_depsgraph(scene, depsgraph):
