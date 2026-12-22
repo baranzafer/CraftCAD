@@ -4,7 +4,7 @@ import bpy
 
 from ..core import constraints as C
 from ..core import rules, solver
-from . import bar, draw, edit, gizmo, refmesh, ribbon, transform, store, surface, surfpick, surfview, themeui
+from . import bar, draw, edit, gizmo, iconedit, icons, refmesh, ribbon, tools, transform, store, surface, surfpick, surfview, themeui
 
 _report_cache = {}      # obje adı -> (rev, rapor)
 
@@ -201,7 +201,7 @@ classes = (
     CRAFTCAD_OT_finish,
     CRAFTCAD_PT_sketch,
     CRAFTCAD_PT_help,
-) + edit.classes + surface.classes + surfpick.classes + ribbon.classes + transform.classes + gizmo.classes + refmesh.classes + bar.classes + themeui.classes
+) + edit.classes + surface.classes + surfpick.classes + ribbon.classes + transform.classes + gizmo.classes + refmesh.classes + bar.classes + themeui.classes + iconedit.classes
 
 
 def register():
@@ -228,9 +228,15 @@ def register():
     themeui.register()
     bar.register()
     ribbon.register()
+    try:
+        tools.register()
+    except Exception as ex:                 # araç çubuğu kurulamasa da eklenti çalışsın
+        print("CraftCAD: araç çubuğu kurulamadı:", ex)
 
 
 def unregister():
+    tools.unregister()
+    icons.unregister()
     bar.unregister()
     themeui.unregister()
     ribbon.unregister()

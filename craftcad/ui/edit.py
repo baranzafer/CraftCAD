@@ -86,6 +86,15 @@ TYPE_CHARS = set("0123456789.,-;")
 UNIT_CHARS = set("mcin")
 
 
+
+def _toolbar(fn, *args):
+    """Sol araç çubuğunu (tools.py) düzenleme aracıyla eşitler; araç çubuğu yoksa sessiz geçer."""
+    try:
+        from . import tools
+        getattr(tools, fn)(*args)
+    except Exception as ex:
+        print("CraftCAD: araç çubuğu:", ex)
+
 class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
     bl_idname = "craftcad.sketch_edit"
     bl_label = "Taslağı Düzenle"
@@ -151,6 +160,7 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
         wm = context.window_manager
         wm.modal_handler_add(self)
         self.status(context)
+        _toolbar("on_edit_tool", self)
         draw.redraw_all()
         return {"RUNNING_MODAL"}
 
@@ -176,6 +186,7 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
             self.sk.finished = True
         self.save()
         draw.EDIT = None
+        _toolbar("on_edit_end")
         if self._timer is not None:
             context.window_manager.event_timer_remove(self._timer)
             self._timer = None
@@ -195,6 +206,7 @@ class CRAFTCAD_OT_sketch_edit(bpy.types.Operator):
         self.reset_stage()
         self.tool = name
         self.say("")
+        _toolbar("on_edit_tool", self)
         draw.redraw_all()
         return True
 

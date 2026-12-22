@@ -6,7 +6,7 @@ Bu dosya, Claude ile yürütülen geliştirme sohbetinin devir notudur. Başka b
 > `baranzafer/CraftCAD` deposundaki `DEVAM.md`, `DEGISIKLIKLER.md` ve `TASARIM.md`'yi oku ve
 > kaldığımız yerden devam et.
 
-Son durum: **0.3.18** (2026-12-21): yamaların yönü tutarlı ("Normali çevir", yeni yama komşunun yönünü alır). 0.3.17: düğümde ortak teğet düzlem kısıtı. 0.3.16: Edges aracında tık tek parça. 0.3.9: commit `882e91e`.
+Son durum: **0.3.19** (2026-12-22): Blender arayüzüne dönüş: sol araç çubuğu + araç satırı, kullanıcının gri tonlu ikonları (.dat), ikonları Blender'da eğri olarak düzenleme ve .json dışa / içe aktarma; GPU şerit varsayılan kapalı. 0.3.18: yamaların yönü tutarlı. 0.3.17: düğümde ortak teğet düzlem kısıtı. 0.3.16: Edges aracında tık tek parça. 0.3.9: commit `882e91e`.
 
 ## Çalışma kuralları (kullanıcının kalıcı istekleri)
 
@@ -104,6 +104,17 @@ Son durum: **0.3.18** (2026-12-21): yamaların yönü tutarlı ("Normali çevir"
 
 ## Bekleyenler
 
+- **Kullanıcının 0.3.19 testi (Blender arayüzü ve ikonlar):** Blender olmadan sınanamadı.
+  - Araç çubuğu kaydı ve gruplar (`ui/tools.py`; `bpy.utils.register_tool`, `bl_icon` = .dat'ın
+    uzantısız tam yolu).
+  - Araç çubuğu ↔ düzenleme eşitlemesi: zamanlayıcı ve `wm.tool_set_by_id`.
+  - Araç satırı `icon_value`'ları (`bpy.app.icons.new_triangles_from_file`).
+  - Eğri düzenleyici (`ui/iconedit.py`).
+  - Kullanıcı ikonları kullanıcı klasöründe `icons/*.svg`; .dat'ları `icon_cache/<ad>-<özet>.dat`.
+  - Eklentiyle gelen .dat'lar `ui/icons/`; SVG değişince `devkit/tools/make_icon_dat.py` ile
+    yeniden üretilir (test eskiyse uyarır).
+  - Kullanıcı ikon .json'u gönderirse: `iconset.unpack` → `ui/figma/<ad>.svg`'ye yaz →
+    make_icon_dat.
 0. **Kullanıcının 0.3.18 testi (iki yamalı basit test):** kullanıcı kavramak için tamponu iki yamaya indirdi (Yüzey: 4, 7, 11, 13; Yüzey.001: 13, 16, 19, 21; ortak eğri 13). Kullanıcıyla konuşurken teknik kimlik değil rastgele adlar: yamalar Elma (Yüzey) / Armut (Yüzey.001); ortak eğri Köprü (13); uçları Martı (düğüm 3, sınır neredeyse düz, 1,9°) ve Çakıl (düğüm 10, 70,6° köşe); Martı'daki sınır eğrileri Kiraz (4, Elma) ve Lale (16, Armut); Çakıl'dakiler Mercan (11, Elma) ve Zeytin (21, Armut).
    - Sorun 1: normaller tersti (0.3.18 düzeltir: Normali çevir).
    - Sorun 2: G1 için Martı'da Kiraz–Lale teğet (T aracı), Çakıl'da J ile ortak teğet düzlem; sonra Armut'ta Elma'ya G1. Çekirdekte açı 0,009°, düğümler en çok 0,46 mm kayıyor.

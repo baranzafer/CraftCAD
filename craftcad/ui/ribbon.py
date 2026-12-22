@@ -1,5 +1,9 @@
 """Taslak araç şeridi: taslak düzenlenirken 3B görünümün araç satırında (tool header) görünür.
 
+Araçlar ayrıca sol araç çubuğunda (T) durur (tools.py); burada kısa, ikonlu düğmeler vardır.
+İkonlar kullanıcının gri tonlu vektör ikonlarıdır (icons.py); bulunamazsa Blender'ınki kullanılır.
+Düğme yazıları ve grup başlıkları İngilizce, ipuçları Türkçedir.
+
 Düzenleme sürerken Blender'ın araç ayarları anlamsızdır (girdiyi taslak operatörü alır); bu
 yüzden araç satırında onların yerine taslak araçları çizilir: Oluştur, Değiştir, Kısıtla, İncele
 ve sağda Bitir / Kapat. Düzenleme bitince araç satırı Blender'ınki olarak geri gelir. Şerit
@@ -8,22 +12,22 @@ Blender'ın kendi düğmeleri ve ikonlarıyla çizilir: tık görünüme (çizim
 
 import bpy
 
-from . import draw
+from . import draw, icons
 from .edit import ONLY_2D, ONLY_3D, TOOLS
 
 # araç: (şeritteki kısa ad ya da None: yalnız ikon, Blender ikonu, açıklama)
 BUTTONS = {
-    "SELECT": ("Seç", "RESTRICT_SELECT_OFF", "Öğe ya da düğüm seçer; düğüm sürüklenebilir"),
-    "LINE": ("Çizgi", "IPO_LINEAR", "İki tıkla çizgi; ikinci tıktan önce uzunluk yazılabilir"),
-    "CIRCLE": ("Daire", "MESH_CIRCLE", "Merkez ve çap noktasıyla daire"),
-    "ARC": ("Yay", "SPHERECURVE", "Merkez, başlangıç ve bitişle yay"),
-    "SPLINE": ("CV Spline", "CURVE_NCURVE",
+    "SELECT": ("Select", "RESTRICT_SELECT_OFF", "Öğe ya da düğüm seçer; düğüm sürüklenebilir"),
+    "LINE": (None, "IPO_LINEAR", "İki tıkla çizgi; ikinci tıktan önce uzunluk yazılabilir"),
+    "CIRCLE": (None, "MESH_CIRCLE", "Merkez ve çap noktasıyla daire"),
+    "ARC": (None, "SPHERECURVE", "Merkez, başlangıç ve bitişle yay"),
+    "SPLINE": (None, "CURVE_NCURVE",
                "Kontrol noktalarıyla B-spline (eğri noktalardan geçmez)"),
-    "FITSPLINE": ("Geçen Spline", "CURVE_BEZCURVE",
+    "FITSPLINE": (None, "CURVE_BEZCURVE",
                   "Tıklanan noktalardan tam geçen spline (interpolasyon)"),
-    "CONS": ("Yardımcı", "STROKE",
+    "CONS": (None, "STROKE",
              "Öğeyi yardımcı geometriye çevirir (ağa ve yüzeye girmez) ya da geri alır"),
-    "DIM": ("Ölçü", "DRIVER_DISTANCE", "Uzunluk, çap, yarıçap ya da iki düğüm arası mesafe"),
+    "DIM": (None, "DRIVER_DISTANCE", "Uzunluk, çap, yarıçap ya da iki düğüm arası mesafe"),
     "HV": (None, "AXIS_FRONT", "Çizgiyi yatay ya da dikey kısıtlar"),
     "AXIS": (None, "EMPTY_ARROWS", "3B çizgiyi en yakın eksene paralel kısıtlar"),
     "PARALLEL": (None, "PAUSE", "İki çizgiyi paralel kısıtlar"),
@@ -152,33 +156,40 @@ def _tool(row, name, dim3):
     if name in ONLY_2D and dim3 or name in ONLY_3D and not dim3:
         return
     text, icon, _ = BUTTONS[name]
-    row.operator("craftcad.tool", text=text or "", icon=icon,
-                 depress=draw.EDIT.tool == name).tool = name
+    row.operator("craftcad.tool", text=text or "", depress=draw.EDIT.tool == name,
+                 **icons.kw(icons.tool(name), icon)).tool = name
+
+
+def _cmd(row, cmd, key, fallback, text="", depress=False):
+    row.operator("craftcad.edit_cmd", text=text, depress=depress,
+                 **icons.kw(icons.cmd(key), fallback)).cmd = cmd
 
 
 def draw_sketch_tools(self, context):
     lay = self.layout
     e = draw.EDIT
     row = lay.row(align=True)                   # başta: dar görünümde de kesilmez
-    row.operator("craftcad.edit_exit", text="Bitir", icon="CHECKMARK").done = True
-    row.operator("craftcad.edit_exit", text="Kapat", icon="X").done = False
-    row = _group(lay, "Oluştur")
+    row.operator("craftcad.edit_exit", text="Finish",
+                 **icons.kw(icons.cmd("FINISH"), "CHECKMARK")).done = True
+    row.operator("craftcad.edit_exit", text="Dismiss",
+                 **icons.kw(icons.cmd("DISMISS"), "X")).done = False
+    row = _group(lay, "Create")
     for name in CREATE:
         _tool(row, name, e.dim3)
-    row = _group(lay, "Değiştir")
+    row = _group(lay, "Modify")
     for name in MODIFY:
         _tool(row, name, e.dim3)
-    row.operator("craftcad.edit_cmd", text="", icon="X").cmd = "DELETE"
+    _cmd(row, "DELETE", "DELETE", "X")
     if e.dim3:
-        row = _group(lay, "Referans")
-        row.operator("craftcad.edit_cmd", text="", icon="SNAP_ON" if e.ref_snap else "SNAP_OFF", depress=e.ref_snap).cmd = "SNAP"
-        row.operator("craftcad.edit_cmd", text="İzdüşür", icon="MOD_SHRINKWRAP").cmd = "PROJECT"
-    row = _group(lay, "Kısıtla")
+        row = _group(lay, "Reference")
+        _cmd(row, "SNAP", "SNAP", "SNAP_ON" if e.ref_snap else "SNAP_OFF", depress=e.ref_snap)
+        _cmd(row, "PROJECT", "PROJECT", "MOD_SHRINKWRAP")
+    row = _group(lay, "Constrain")
     for name in CONSTRAIN:
         _tool(row, name, e.dim3)
-    row = _group(lay, "İncele")
-    row.operator("craftcad.edit_cmd", text="", icon="STRANDS", depress=e.comb).cmd = "COMB"
-    row.operator("craftcad.edit_cmd", text="", icon="VIEW_ORTHO").cmd = "ALIGN"
+    row = _group(lay, "Inspect")
+    _cmd(row, "COMB", "COMB", "STRANDS", depress=e.comb)
+    _cmd(row, "ALIGN", "ALIGN", "VIEW_ORTHO")
 
 
 # ---------------------------------------------------------------------------- araç satırına bağlama

@@ -23,7 +23,7 @@ from . import barart as art
 from . import draw, store
 from . import theme as T
 
-OPEN = [True]
+OPEN = [False]          # özel (GPU) şerit: üst çubuktaki düğmeyle açılır; varsayılan Blender arayüzü
 STATE = {"tab": "DRAW", "hover": None, "hover_t": 0.0, "flyout": None, "variant": {},
          "theme_edit": False, "theme_sel": None, "mark_sel": False, "all_on": False}
 ON_THEME_SELECT = []    # tema düzenlerken düğme seçilince çağrılır (N paneli değerleri yükler)

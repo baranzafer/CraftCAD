@@ -129,6 +129,7 @@ uzaklığı "Sapma" analiziyle renkle ve sayıyla gösterilir; bilgi verir, kap�
 | **0.3.7** | Referans mesh (retopoloji): yüzeye yakalama, izdüşüm + kesin spline oturtma, yüzeyin referanstan sapması | Mesh geometriye girmez; sapma mm olarak raporlanır |
 | **0.3.8–0.3.9** | CraftCAD şeridi: kullanıcının Figma tasarımı, SVG'den birebir (kendi rasterleyici + IBM Plex dış hatları) | Draw sekmesi Figma çıktısıyla piksel karşılaştırmasında aynı |
 | **0.3.10** | Şerit teması: ölçüler, yazılar, boşluklar, ikonlar (SVG), renkler Blender'dan; varsayılanı Figma | Tema boşken Figma'yla piksel piksel aynı |
+| **0.3.19** | Blender arayüzüne dönüş: araçlar sol araç çubuğunda ve araç satırında, kullanıcının gri tonlu vektör ikonlarıyla; ikonlar Blender'da eğri olarak düzenlenir, .json ile dışa aktarılır | İkon SVG ↔ Bézier gidiş-dönüşü aynı; .dat kapsaması SVG'yle örtüşür |
 | 0.4.0 | Dikme ile katı (kapalı kabuk); raylı loft | Hacim SolidCraft ile tolerans içinde |
 
 ## 6. Doğruluk hakemi: SolidCraft
@@ -144,8 +145,8 @@ davranışı** referans alınır.
   hesaplanabilir çizgilerden kusursuz yüzey) çelişiyor ya da onu zayıflatıyorsa önce riskleri
   (sezgi + SolidCraft / Inventor iş akışı) kullanıcıya bildirilir; karar ondan sonra uygulanır.
 - Arayüz Blender'ın kendi görünümündedir: eklenti Layout'ta çalışır, tema / font / çalışma
-  alanı değiştirmez. Taslak araçları düzenlerken görünümün araç satırında, Blender düğme ve
-  ikonlarıyla; tık çizime geçmez.
+  alanı değiştirmez. Taslak araçları sol araç çubuğunda ve düzenlerken görünümün araç
+  satırında, Blender düğmeleriyle ve kullanıcının gri tonlu ikonlarıyla; tık çizime geçmez.
 - Davranışlar Inventor / SolidWorks gibi sezgisel. Blender eksen renkleri (X kırmızı, Y yeşil,
   Z mavi). Kısayollar Blender'ınkilerle çakışmaz; Blender'ın taşıma kısayolları (G / R / S, X / Y / Z, sayı yazma, Ctrl, Shift) ve gizmosu Blender'daki gibi çalışır.
 - Her sürüm: manifestte sürüm artar, `DEGISIKLIKLER.md` güncellenir, `dist/` zip'i yenilenir,

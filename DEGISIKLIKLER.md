@@ -1,5 +1,43 @@
 # Değişiklikler
 
+## 0.3.19 — Blender arayüzüne dönüş: araç çubuğu, araç satırı ve kullanıcının gri tonlu ikonları
+
+- **Özel (GPU) şerit varsayılan olarak kapalı.** Arayüz yine Blender'ın kendi öğeleriyle
+  kurulur. Şerit kaybolmadı: üst çubuktaki CR düğmesi açar.
+- **Sol araç çubuğu (T):** taslak araçları Blender'ın araçlarının altında. Basılı tutunca açılan
+  gruplar var: Select · Line · Arc / Circle · Spline / CV Spline · Construction · Dimension ·
+  Tangent / Smooth / Junction · Parallel / Perpendicular / Equal / Horizontal-Vertical / Axis ·
+  Point On / Midpoint / Fix / On Plane.
+  - Düzenleme yokken bir araç seçmek düzenlemeyi başlatır: etkin obje taslaksa o açılır, değilse
+    yeni 3B taslak.
+  - Kısayolla seçilen araç da araç çubuğunda işaretlenir.
+  - Düzenleme bitince Blender'ın Seç aracına dönülür.
+- **Araç satırı (üstte):** kısa, ikonlu düğmeler. Finish / Dismiss, sonra Create, Modify,
+  Reference, Constrain, Inspect.
+  - Düğme yazıları ve başlıklar İngilizce, ipuçları Türkçe.
+- **İkonlar kullanıcının ikonları, gri tonlu.**
+  - Blender'ın kendi vektör ikon biçimindeler (.dat); her boyutta keskin kalırlar.
+  - Renk, parlaklığa çevrilir.
+  - Dolgu, sıfır-olmayan kurala göre yatay yamuklara kesin olarak ayrılır.
+- **İkonları Blender'da düzenleme** (N paneli › CraftCAD › İkonlar › İkonları Düzenle):
+  - İkonlar "CraftCAD İkonlar" sahnesinde açılır; her şekil bir 2B Bézier eğri objesidir.
+  - Noktalar ve tutamaklar Edit Mode'da düzenlenir.
+  - Gri ton ve saydamlık objenin rengindedir.
+  - Çizgi kalınlığı Bevel › Depth'tir (kalınlığın yarısı).
+  - Dolgu ya da çizgi Fill Mode'dan seçilir.
+  - **İkonları Uygula:** değişiklikleri kullanıcı klasörüne SVG olarak yazar; eklenti
+    güncellense de kalır. Araç çubuğu ve düğmeler hemen yenilenir.
+  - **Varsayılana Döndür:** seçili ikonları (seçim yoksa hepsini) eklentinin hâline getirir.
+- **Dışa / içe aktarma:** "İkonları Dışa Aktar" değişen ikonları tek bir `.json` dosyasında
+  toplar ("Bütün ikonlar" seçeneğiyle hepsini). Bu dosya iletilince ikonlar eklentinin bir
+  sonraki sürümüne eklenir. "İçe Aktar" böyle bir dosyayı yükler.
+- Blender olmadan sınanamayanlar:
+  - araç çubuğu kaydı ve eşitlemesi;
+  - .dat ikonlarının Blender'daki görünüşü;
+  - eğri düzenleyici.
+
+  İkon dönüşümleri (SVG ↔ Bézier, .dat, paket) testlerle doğrulandı.
+
 ## 0.3.18 — Yamaların yönü tutarlı: "Normali çevir"
 
 - **Hata:** iki komşu yama ayrı kurulunca normalleri ters yöne bakabiliyordu (biri dışa, öteki
