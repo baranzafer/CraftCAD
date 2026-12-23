@@ -6,7 +6,7 @@ Bu dosya, Claude ile yürütülen geliştirme sohbetinin devir notudur. Başka b
 > `baranzafer/CraftCAD` deposundaki `DEVAM.md`, `DEGISIKLIKLER.md` ve `TASARIM.md`'yi oku ve
 > kaldığımız yerden devam et.
 
-Son durum: **0.3.21** (2026-12-22): 0.3.20'nin metot içi import hatası düzeltildi (3B taslak açılmıyordu); bütün göreli importları denetleyen test eklendi. **0.3.20**: eklenti temize çekildi. Tasarım katmanı (Figma şeridi, tema, ikon seti / düzenleyici, araç çubuğu) tamamen silindi; araçlar N panelinde ve düzenlerken araç satırında, Blender'ın hazır ikonlarıyla. Taslak düzenleme operatörü `ui/edit/` paketine bölündü (mantık birebir). Çekirdekte (`core/`) yalnız biçim düzeltmesi (kullanılmayan bir import, bir satır kırılımı); hesap değişmedi. 0.3.18: yamaların yönü tutarlı. 0.3.17: düğümde ortak teğet düzlem kısıtı.
+Son durum: **0.3.22** (2026-12-23): CV Spline noktaları referans yüzeye yakalanıyor (önce yalnız ilk nokta). **0.3.21** (2026-12-22): 0.3.20'nin metot içi import hatası düzeltildi (3B taslak açılmıyordu); bütün göreli importları denetleyen test eklendi. **0.3.20**: eklenti temize çekildi. Tasarım katmanı (Figma şeridi, tema, ikon seti / düzenleyici, araç çubuğu) tamamen silindi; araçlar N panelinde ve düzenlerken araç satırında, Blender'ın hazır ikonlarıyla. Taslak düzenleme operatörü `ui/edit/` paketine bölündü (mantık birebir). Çekirdekte (`core/`) yalnız biçim düzeltmesi (kullanılmayan bir import, bir satır kırılımı); hesap değişmedi. 0.3.18: yamaların yönü tutarlı. 0.3.17: düğümde ortak teğet düzlem kısıtı.
 
 ## Çalışma kuralları (kullanıcının kalıcı istekleri)
 
@@ -53,7 +53,12 @@ Son durum: **0.3.21** (2026-12-22): 0.3.20'nin metot içi import hatası düzelt
   - `draw`, `gizmo`, `transform`: görünüm çizimi, düğüm gizmosu, G / R / S.
   - `surface`, `surfpick`, `surfview`: yüzey kurma, kenar seçimi, yüzey görüntüsü ve analizi.
   - `refmesh`, `store`: referans mesh; verinin objelerde saklanması.
-- `devkit/tests/test_ui_import.py`: Blender katmanını sahte bpy ile içe aktarır (duman testi).
+- `devkit/tests/test_ui_import.py`: Blender katmanını sahte bpy ile içe aktarır (duman testi),
+  göreli importları çözer, düzenleme oturumunu pencere olmadan sürer (yakalama testi).
+- **Bulutta gerçek Blender:** Blender'ın Python modülü kurulabiliyor (kullanıcının sürümü 5.3):
+  `python3 -m venv bvenv && bvenv/bin/pip install bpy` (~1 GB, cp313 tekerleği). Kullanıcının
+  `.blend` dosyası açılıp eklenti `craftcad.register()` ile yüklenir. Pencere yok: görünüş
+  ışınları `view3d_utils` yerine sahte bir üstten bakışla verilir (0.3.22'de böyle sınandı).
 
 ## Bekleyenler
 

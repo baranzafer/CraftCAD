@@ -1,5 +1,23 @@
 # Değişiklikler
 
+## 0.3.22 — Düzeltme: CV Spline noktaları referans yüzeye yakalanıyor
+
+- **Hata:** CV Spline (V) ile referans yüzeyde çizerken yalnız ilk nokta yüzeye yakalanıyordu;
+  sonrakiler ilk noktadan geçen çalışma düzleminde kalıyordu. İmlecin yanındaki `◆` işareti yine
+  de görünüyordu. Kullanıcının tampon dosyasında üç nokta yüzeyden 123, 231 ve 300 mm uzaktaydı.
+  - Neden: CV noktaları bilerek hiçbir düğüm ya da eğriye bağlanmıyordu; bu kural referans
+    yüzeye yakalamayı da kapatıyordu.
+  - Şimdi CV noktaları yine düğüm ve eğrilere bağlanmaz, ama referans yüzeye koordinat olarak
+    yakalanır (bağ kurulmaz).
+  - Geçen Spline (I) ve Çizgi (L) zaten doğru çalışıyordu.
+- **Gerçek Blender'la sınandı** (Blender 5.3.1 Python modülü, kullanıcının tampon mesh'i):
+  CV Spline, Geçen Spline ve Çizgi noktalarının hepsi yüzeyde (32 bit yuvarlama: 0,002 mm).
+- **Bilgi:** yakalama yalnız tıklanan noktalara uygulanır; eğri noktalar arasında yüzeyi
+  bilmez. Bu tamponda dört noktalı eğri yüzeyden en çok 44 mm (CV) ve 17 mm (Geçen) ayrıldı.
+  İzdüşür (En yakın) sonrası 12 noktayla 2,1 mm, 24 noktayla 1,0 mm.
+- Yeni test: CV ve Geçen Spline noktalarının referansa yakalanması; yakalama kapalıyken çalışma
+  düzleminde kalması.
+
 ## 0.3.21 — Düzeltme: 3B taslakta açılış hatası
 
 - **Hata (0.3.20):** "3B taslak" düğmesine basınca `ImportError: cannot import name 'gizmo'`.

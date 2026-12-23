@@ -353,6 +353,7 @@ class CRAFTCAD_OT_sketch_edit(View, Actions, Space3D, Paint, bpy.types.Operator)
 
         if t == "LEFTMOUSE":
             if v == "PRESS":
+                self.mouse = (mx, my)
                 self.update_cursor(mx, my)
                 return self.click(event)
             if v == "RELEASE" and self.drag_pid is not None:

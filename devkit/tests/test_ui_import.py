@@ -85,3 +85,62 @@ def test_all_relative_imports_resolve():
                 except Exception:
                     bad.append(f"{f.relative_to(ROOT)}:{n.lineno} {target}.{a.name} yok")
     assert not bad, "\n".join(bad)
+
+
+def _sketch_session(tool, ref, plane):
+    """Düzenleme operatörünün parçalarından pencere gerektirmeyen bir oturum (sahte bpy).
+
+    ref(mx, my): referans yüzeyde vurulan nokta (taslak mm) ya da None; plane(mx, my): imlecin
+    çalışma düzlemindeki noktası."""
+    _ui()
+    from craftcad.core.model import Sketch
+    from craftcad.ui.edit import session as S
+    Op = S.CRAFTCAD_OT_sketch_edit
+    H = type("H", tuple(b for b in Op.__mro__[1:] if b.__module__.startswith("craftcad")), {})
+    for k, v in Op.__dict__.items():
+        if callable(v) and not k.startswith("__"):
+            setattr(H, k, v)
+    h = H()
+    h.sk, h.dim3, h.tool, h.ref_snap, h.on_ref = Sketch(dim=3), True, tool, True, None
+    h.wp_axis, h.wp_origin, h.wp_pin, h.depth, h.drag_pid = 2, (0.0, 0.0, 0.0), None, None, None
+    h.selection, h.mouse, h.raw, h.msg, h.msg_err = set(), (0, 0), None, "", False
+    h.history, h.redo = [h.sk.to_json()], []
+    for name in ("say", "save", "refresh_report"):
+        setattr(h, name, lambda *a, **k: None)
+    h.hit = lambda *a, **k: None
+    h.hit_external = lambda *a, **k: None
+    h.mouse_to_sketch = plane
+
+    def ref_hit(mx, my):
+        p = ref(mx, my)
+        h.on_ref = "Referans" if p is not None else None
+        return p
+    h.ref_hit = ref_hit
+    h.reset_stage()
+    return h
+
+
+def test_spline_points_snap_to_reference():
+    """0.3.22: CV spline'ın ilk noktadan sonraki noktaları da referans yüzeye yakalanır
+    (önceden yalnız ilk nokta yakalanıyor, gerisi çalışma düzleminde kalıyordu)."""
+    surf = lambda mx, my: (float(mx), float(my), 100.0 + 0.01 * mx * mx)   # noqa: E731
+    flat = lambda mx, my: (float(mx), float(my), 0.0)                       # noqa: E731
+
+    class Ev:
+        shift = False
+    for tool in ("SPLINE", "FITSPLINE"):
+        h = _sketch_session(tool, surf, flat)
+        for mx, my in ((0, 0), (10, 5), (20, -5), (30, 0)):
+            h.mouse = (mx, my)
+            h.update_cursor(mx, my)
+            h.click(Ev())
+        got = [tuple(h.sk.points[p]) for p in h.stage]
+        assert got == [surf(mx, my) for mx, my in ((0, 0), (10, 5), (20, -5), (30, 0))], (tool, got)
+    # yakalama kapalıyken noktalar çalışma düzleminde kalır
+    h = _sketch_session("SPLINE", surf, flat)
+    h.ref_snap = False
+    for mx, my in ((0, 0), (10, 5)):
+        h.mouse = (mx, my)
+        h.update_cursor(mx, my)
+        h.click(Ev())
+    assert [h.sk.points[p][2] for p in h.stage] == [0.0, 0.0]

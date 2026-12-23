@@ -174,9 +174,12 @@ class Actions:
             self.stage.append(self.hover[1])
             return self.finish_spline() if self.tool == "SPLINE" else True
         if self.stage:
-            if self.tool == "SPLINE":            # CV'ler eğri üzerinde değil: hiçbir şeye yapışmaz
+            if self.tool == "SPLINE":
+                # CV'ler eğri üzerinde değil: düğüme / eğriye bağlanmaz. Referans yüzeye ise
+                # yalnızca koordinat olarak yakalanır (bağ kurulmaz).
                 self.hover = None
-                self.cursor = self.raw
+                ref = self.ref_hit(*self.mouse) if self.ref_snap else None
+                self.cursor = ref if ref is not None else self.raw
             self.stage.append(self.place())
             return True
         self.stage = [self.place()]
