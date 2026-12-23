@@ -4,11 +4,12 @@ Düzenleme sürerken Blender'ın araç ayarları anlamsızdır (girdiyi taslak o
 yüzden araç satırında onların yerine taslak araçları çizilir: Bitir / Kapat, Oluştur, Değiştir,
 Referans (3B), Kısıtla, İncele. Düzenleme bitince araç satırı Blender'ınki olarak geri gelir.
 Düğmeler Blender'ın kendi düğmeleri ve hazır ikonlarıdır; tık görünüme (çizime) geçmez.
+Yalnız açık özelliklerin düğmeleri çizilir (features); boş kalan grup hiç görünmez.
 """
 
 import bpy
 
-from . import draw
+from . import draw, features
 from .edit import ONLY_2D, ONLY_3D, TOOLS
 
 # araç: (araç satırındaki kısa ad ya da None: yalnız ikon, Blender ikonu, açıklama)
@@ -20,8 +21,8 @@ BUTTONS = {
     "SPLINE": ("CV Spline", "CURVE_NCURVE",
                "Kontrol noktalarıyla B-spline (eğri noktalardan geçmez)"),
     "FITSPLINE": ("Spline", "CURVE_BEZCURVE",
-                  "Tıklanan noktalardan tam geçen spline (interpolasyon). Referans yüzeyde "
-                  "çizmek için bu: noktalar yüzeye yakalanır, sonra İzdüşür eğriyi oturtur"),
+                  "Tıklanan noktalardan tam geçen spline (interpolasyon). Mıknatıs açıkken "
+                  "noktalar referans yüzeye yapışır"),
     "CONS": ("Yardımcı", "STROKE",
              "Öğeyi yardımcı geometriye çevirir (ağa ve yüzeye girmez) ya da geri alır"),
     "DIM": ("Ölçü", "DRIVER_DISTANCE", "Uzunluk, çap, yarıçap ya da iki düğüm arası mesafe"),
@@ -156,7 +157,7 @@ def _group(lay, title, first=False):
 
 
 def _tool(row, name, dim3):
-    if name in ONLY_2D and dim3 or name in ONLY_3D and not dim3:
+    if name in ONLY_2D and dim3 or name in ONLY_3D and not dim3 or not features.tool_on(name):
         return
     text, icon, _ = BUTTONS[name]
     row.operator("craftcad.tool", text=text or "", icon=icon,
@@ -173,24 +174,40 @@ def draw_sketch_tools(self, context):
     row = lay.row(align=True)                   # başta: dar görünümde de kesilmez
     row.operator("craftcad.edit_exit", text="Bitir", icon="CHECKMARK").done = True
     row.operator("craftcad.edit_exit", text="Kapat", icon="X").done = False
-    row = _group(lay, "Oluştur")
-    for name in CREATE:
-        _tool(row, name, e.dim3)
-    row = _group(lay, "Değiştir")
-    for name in MODIFY:
-        _tool(row, name, e.dim3)
-    _cmd(row, "DELETE", "TRASH")
-    if e.dim3:
+    on = features.on
+
+    def tools(names):
+        return [n for n in names if features.tool_on(n) and
+                not (n in ONLY_2D and e.dim3 or n in ONLY_3D and not e.dim3)]
+    if tools(CREATE):
+        row = _group(lay, "Oluştur")
+        for name in tools(CREATE):
+            _tool(row, name, e.dim3)
+    if tools(MODIFY) or on("delete"):
+        row = _group(lay, "Değiştir")
+        for name in tools(MODIFY):
+            _tool(row, name, e.dim3)
+        if on("delete"):
+            _cmd(row, "DELETE", "TRASH")
+    ref = [c for c in ("snap", "project", "fit") if on(c)]
+    if e.dim3 and ref:
         row = _group(lay, "Referans")
-        _cmd(row, "SNAP", "SNAP_ON" if e.ref_snap else "SNAP_OFF", depress=e.ref_snap)
-        _cmd(row, "PROJECT", "MOD_SHRINKWRAP", text="İzdüşür")
-        _cmd(row, "FIT", "SURFACE_NCURVE", text="Oturt")
-    row = _group(lay, "Kısıtla")
-    for name in CONSTRAIN:
-        _tool(row, name, e.dim3)
-    row = _group(lay, "İncele")
-    _cmd(row, "COMB", "STRANDS", depress=e.comb)
-    _cmd(row, "ALIGN", "VIEW_ORTHO")
+        if on("snap"):
+            _cmd(row, "SNAP", "SNAP_ON" if e.ref_snap else "SNAP_OFF", depress=e.ref_snap)
+        if on("project"):
+            _cmd(row, "PROJECT", "MOD_SHRINKWRAP", text="İzdüşür")
+        if on("fit"):
+            _cmd(row, "FIT", "SURFACE_NCURVE", text="Oturt")
+    if tools(CONSTRAIN):
+        row = _group(lay, "Kısıtla")
+        for name in tools(CONSTRAIN):
+            _tool(row, name, e.dim3)
+    if on("comb") or on("align"):
+        row = _group(lay, "İncele")
+        if on("comb"):
+            _cmd(row, "COMB", "STRANDS", depress=e.comb)
+        if on("align"):
+            _cmd(row, "ALIGN", "VIEW_ORTHO")
 
 
 # ---------------------------------------------------------------------------- araç satırına bağlama

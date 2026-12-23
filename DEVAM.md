@@ -6,7 +6,7 @@ Bu dosya, Claude ile yürütülen geliştirme sohbetinin devir notudur. Başka b
 > `baranzafer/CraftCAD` deposundaki `DEVAM.md`, `DEGISIKLIKLER.md` ve `TASARIM.md`'yi oku ve
 > kaldığımız yerden devam et.
 
-Son durum: **0.3.24** (2026-12-23): CV spline'ı referans yüzeye oturtma (araç satırında Referans › Oturt; CV sayısı CraftCAD: Referans panelinde). Eğri CV spline kalır; uzaklığın karesi Gauss-Newton ile en küçüklenir, küçük bir yol terimi eğriyi çizilen yolda tutar (`core/project.py` `fit_cv`). **0.3.23**: araç satırında önce "Spline" (Geçen Spline), sonra CV Spline (eski şeritteki sıra; kullanıcı CV'ye basıp yakalamanın bozulduğunu sanmıştı, ölçümle hiçbir şeyin bozulmadığı görüldü). **0.3.22**: CV Spline noktaları referans yüzeye yakalanıyor (önce yalnız ilk nokta). **0.3.21** (2026-12-22): 0.3.20'nin metot içi import hatası düzeltildi (3B taslak açılmıyordu); bütün göreli importları denetleyen test eklendi. **0.3.20**: eklenti temize çekildi. Tasarım katmanı (Figma şeridi, tema, ikon seti / düzenleyici, araç çubuğu) tamamen silindi; araçlar N panelinde ve düzenlerken araç satırında, Blender'ın hazır ikonlarıyla. Taslak düzenleme operatörü `ui/edit/` paketine bölündü (mantık birebir). Çekirdekte (`core/`) yalnız biçim düzeltmesi (kullanılmayan bir import, bir satır kırılımı); hesap değişmedi. 0.3.18: yamaların yönü tutarlı. 0.3.17: düğümde ortak teğet düzlem kısıtı.
+Son durum: **0.3.25** (2026-12-23): aşamalı arayüz. Açık: 3B taslak, Spline (geçen), Seç, mıknatıs (referans yüzeye yapışma), Referans yap, Eğri seçerek / Ağdan yüzey. Geri kalan her şey `ui/features.py`'de kapalı (kod duruyor). Sırada kullanıcının istediği ilk yardımcı: yamalar arası G1. **0.3.24**: CV spline'ı referans yüzeye oturtma (araç satırında Referans › Oturt; CV sayısı CraftCAD: Referans panelinde). Eğri CV spline kalır; uzaklığın karesi Gauss-Newton ile en küçüklenir, küçük bir yol terimi eğriyi çizilen yolda tutar (`core/project.py` `fit_cv`). **0.3.23**: araç satırında önce "Spline" (Geçen Spline), sonra CV Spline (eski şeritteki sıra; kullanıcı CV'ye basıp yakalamanın bozulduğunu sanmıştı, ölçümle hiçbir şeyin bozulmadığı görüldü). **0.3.22**: CV Spline noktaları referans yüzeye yakalanıyor (önce yalnız ilk nokta). **0.3.21** (2026-12-22): 0.3.20'nin metot içi import hatası düzeltildi (3B taslak açılmıyordu); bütün göreli importları denetleyen test eklendi. **0.3.20**: eklenti temize çekildi. Tasarım katmanı (Figma şeridi, tema, ikon seti / düzenleyici, araç çubuğu) tamamen silindi; araçlar N panelinde ve düzenlerken araç satırında, Blender'ın hazır ikonlarıyla. Taslak düzenleme operatörü `ui/edit/` paketine bölündü (mantık birebir). Çekirdekte (`core/`) yalnız biçim düzeltmesi (kullanılmayan bir import, bir satır kırılımı); hesap değişmedi. 0.3.18: yamaların yönü tutarlı. 0.3.17: düğümde ortak teğet düzlem kısıtı.
 
 ## Çalışma kuralları (kullanıcının kalıcı istekleri)
 
@@ -21,6 +21,11 @@ Son durum: **0.3.24** (2026-12-23): CV spline'ı referans yüzeye oturtma (araç
     geçmişi git'te (0.3.19 commit'i ve `serit-taslak-1` etiketi).
   - Blender'ın genel teması ve yazı tipi değiştirilmez.
   - Sol alttaki araç bilgisi ve düğüm taşıma gizmosu korunur.
+  - **Aşamalı arayüz (0.3.25'ten beri):** yalnız `craftcad/ui/features.py` içindeki `ON`
+    kümesindeki özellikler görünür; kapalıların düğmesi, paneli, ekran yazısı ve kısayolu yok.
+    Kod silinmez. Kullanıcı ihtiyaç duydukça yardımcıları teker teker açtırır. Kısayol listesi
+    (durum çubuğu, Kısayollar paneli) de kapalı. Yeni bir özellik eklenince `features.ALL`'a
+    bir ad verilir ve kullanıcı istemedikçe kapalı başlar.
   - Kısayollar Blender'daki gibidir.
   - Kullanıcıyla test modeli konuşulurken parça, kenar ve köşelere teknik kimlik değil rastgele
     adlar verilir.
@@ -53,6 +58,7 @@ Son durum: **0.3.24** (2026-12-23): CV spline'ı referans yüzeye oturtma (araç
   - `draw`, `gizmo`, `transform`: görünüm çizimi, düğüm gizmosu, G / R / S.
   - `surface`, `surfpick`, `surfview`: yüzey kurma, kenar seçimi, yüzey görüntüsü ve analizi.
   - `refmesh`, `store`: referans mesh; verinin objelerde saklanması.
+  - `features`: aşamalı arayüz; hangi araç ve yardımcının açık olduğu (`ON`), araç → özellik.
 - `devkit/tests/test_ui_import.py`: Blender katmanını sahte bpy ile içe aktarır (duman testi),
   göreli importları çözer, düzenleme oturumunu pencere olmadan sürer (yakalama testi).
 - **Bulutta gerçek Blender:** Blender'ın Python modülü kurulabiliyor (kullanıcının sürümü 5.3):
@@ -62,7 +68,14 @@ Son durum: **0.3.24** (2026-12-23): CV spline'ı referans yüzeye oturtma (araç
 
 ## Bekleyenler
 
-- **Kullanıcının 0.3.24 testi (Yüzeye oturt):** tamponda CV spline çizip Oturt. Bulutta gerçek
+- **Aşama 2: yamalar arası G1 (kullanıcının seçimi bekleniyor).** Kullanıcı ikinci yamayı bir
+  kenarı paylaşarak kurdu, G1 yapamadı. Neden: G1'in ön koşulu (N15) ortak kenarın iki ucunda,
+  komşu yamanın kenarı kesen eğrisinin ilk yamaya zaten teğet olması. Bunu çizimde T (iki eğri
+  teğet) ya da J (düğümde ortak teğet düzlem) sağlıyor; elle çizerek tutturulamaz. Seçenekler:
+  (A) Yüzey panelinde Komşu yamalar (Serbest / G1 / G2) ve araç satırında J'yi açmak; (B) G1'e
+  basınca iki uç düğümde ortak teğet düzlemi kendiliğinden kurmak (taslağı değiştirir, çekirdek
+  değişikliği: onay ister).
+- **Kullanıcının 0.3.24 testi (Yüzeye oturt):** (0.3.25'te Oturt kapalı) tamponda CV spline çizip Oturt. Bulutta gerçek
   Blender'la ölçüldü (önden yatay yol, 1,6 m): 4 CV 8,1 / 3,1 mm, 6 CV 4,0 / 1,4 mm, 12 CV
   2,9 / 0,48 mm, 20 CV 2,5 / 0,42 mm (en çok / ortalama). Önce 61 / 42 mm. Süre 0,1–3,6 s.
   - Açık: en büyük sapma yaklaşık 2–3 mm'nin altına inmiyor (mesh'in yüzleri düz: en yakın

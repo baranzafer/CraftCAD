@@ -123,9 +123,14 @@ class CRAFTCAD_PT_reference(bpy.types.Panel):
     bl_region_type = "UI"
     bl_category = "CraftCAD"
     bl_label = "CraftCAD: Referans"
-    bl_options = {"DEFAULT_CLOSED"}
+
+    @classmethod
+    def poll(cls, context):
+        from . import features
+        return features.on("reference")
 
     def draw(self, context):
+        from . import features
         lay = self.layout
         lay.operator("craftcad.ref_set", icon="MESH_MONKEY").state = True
         items = [o for o in context.scene.objects if is_ref(o)]
@@ -137,14 +142,17 @@ class CRAFTCAD_PT_reference(bpy.types.Panel):
             op = row.operator("craftcad.ref_set", text="", icon="X")
             op.state, op.name = False, o.name
         sc = context.scene
-        col = lay.column(align=True)
-        col.label(text="İzdüşüm (3B taslakta seçili eğriler)")
-        col.prop(sc, "craftcad_proj_dir", expand=True)
-        col.prop(sc, "craftcad_proj_n")
-        col = lay.column(align=True)
-        col.label(text="Yüzeye oturt (3B taslakta seçili CV spline'lar)")
-        col.prop(sc, "craftcad_fit_cv")
-        lay.label(text="Yakalama: Shift+Tab · İzdüşür, Oturt: araç satırında", icon="SNAP_FACE")
+        if features.on("project"):
+            col = lay.column(align=True)
+            col.label(text="İzdüşüm (3B taslakta seçili eğriler)")
+            col.prop(sc, "craftcad_proj_dir", expand=True)
+            col.prop(sc, "craftcad_proj_n")
+        if features.on("fit"):
+            col = lay.column(align=True)
+            col.label(text="Yüzeye oturt (3B taslakta seçili CV spline'lar)")
+            col.prop(sc, "craftcad_fit_cv")
+        if features.on("help"):
+            lay.label(text="Yakalama: Shift+Tab · İzdüşür, Oturt: araç satırında", icon="SNAP_FACE")
 
 
 def _on_depsgraph(scene, depsgraph):

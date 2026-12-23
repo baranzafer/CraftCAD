@@ -1,5 +1,27 @@
 # Değişiklikler
 
+## 0.3.25 — Aşamalı arayüz: en yalın hâlinden başla
+
+- Kullanıcının isteği: arayüz en yalın hâlinden başlasın, yardımcılar ihtiyaç oldukça teker
+  teker açılsın. Kod silinmedi; hesap (çekirdek) ve kaydedilmiş taslaklar aynen.
+- **Açık olanlar (aşama 1: dört spline kenardan yüzey):**
+  - N paneli › Taslak: yalnız **3B taslak**; etkin taslakta Düzenle / Bitir ve varsa kural hataları.
+  - Düzenlerken araç satırı: **Bitir / Kapat**, **Spline** (noktalardan geçen), **Seç**,
+    **mıknatıs** (referans yüzeye yapışma, Shift+Tab).
+  - N paneli › Referans: **Referans Yap** (seçili mesh) ve referans listesi (açık gelir).
+  - N paneli › Yüzey: **Eğri Seçerek Yüzey**, **Ağdan Yüzey** ve kurulamazsa hata yazıları.
+  - Her zaman çalışanlar (düğme değil, temel düzenleme): Del / X sil, Ctrl+Z, Enter, Esc, G / R /
+    S ve gizmo, X / Y / Z çalışma düzlemi, sayı yazma. Sol alttaki araç bilgisi duruyor.
+- **Kapalı olanlar** (düğmesi, paneli, ekran yazısı ve kısayolu yok): Çizgi, Daire, Yay, CV
+  spline, Yardımcı, bütün kısıtlar ve ölçü, Birleşim (J), DOF ve kısıt listesi, belirsiz birleşim
+  halkaları ve öneriler, İzdüşür, Oturt, eğrilik tarağı, görünüm hizalama, XY / XZ / YZ
+  taslakları, yüzey analizi, raporlar, Yeniden kur, Normali çevir, Örnek ağ, Komşu yamalar
+  (G1 / G2), Kısayollar paneli ve durum çubuğundaki kısayol listesi.
+- Bir özelliği açmak tek satır: `craftcad/ui/features.py` içinde `ON` kümesine adını eklemek.
+- **Gerçek Blender'la sınandı:** paneller ve araç satırı sahte bir layout'a çizdirildi; görünen
+  düğmeler yukarıdaki liste. Testler: her aracın bir aşaması var; aşama 1'de araç satırı tam bu
+  düğmeler; kapalı araç (Çizgi, CV, Teğet, J, Ölçü, Yardımcı) seçilemiyor.
+
 ## 0.3.24 — CV spline'ı referans yüzeye oturtma
 
 - **Yeni:** araç satırında Referans › **Oturt**. Seçili CV spline'ları referans mesh'e en

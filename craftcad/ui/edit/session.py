@@ -13,7 +13,7 @@ import math
 import bpy
 
 from ...core import advise, rules, solver
-from .. import draw, refmesh, store
+from .. import draw, features, refmesh, store
 from .defs import (ONLY_2D, ONLY_3D, PASS, PLANE_NAMES, SPLINE_TOOLS, TOOLS, TYPE_CHARS, UNIT_CHARS,
                    tool_for_key)
 from .actions import Actions
@@ -122,7 +122,8 @@ class CRAFTCAD_OT_sketch_edit(View, Actions, Space3D, Paint, bpy.types.Operator)
 
     def set_tool(self, name):
         """Aracı değiştirir (kısayol ya da araç satırı); yarım kalan işlem iptal edilir."""
-        if name in ONLY_2D and self.dim3 or name in ONLY_3D and not self.dim3:
+        if name in ONLY_2D and self.dim3 or name in ONLY_3D and not self.dim3 or \
+                not features.tool_on(name):
             return False
         self.reset_stage()
         self.tool = name
@@ -170,7 +171,8 @@ class CRAFTCAD_OT_sketch_edit(View, Actions, Space3D, Paint, bpy.types.Operator)
 
     def refresh_report(self):
         self.report_ = rules.check(self.sk)
-        self.advice = advise.ambiguous(self.sk)         # çizim serbest; danışman yalnızca önerir
+        # çizim serbest; danışman yalnızca önerir (aşamalı arayüzde kapalıysa hiç önermez)
+        self.advice = advise.ambiguous(self.sk) if features.on("advice") else []
         self.adv_cache = {}
         if getattr(self, "adv_hover", None) is not None and \
                 self.adv_hover.pid not in {a.pid for a in self.advice}:
@@ -230,7 +232,7 @@ class CRAFTCAD_OT_sketch_edit(View, Actions, Space3D, Paint, bpy.types.Operator)
         dof = self.an.dof
         errs = len(self.report_.errors)
         state = "tam kısıtlı" if dof == 0 and self.sk.entities else f"DOF {dof}"
-        text = f"CraftCAD · {name} · {state}"
+        text = f"CraftCAD · {name}" + (f" · {state}" if features.on("constraints") else "")
         if errs:
             text += f" · {errs} kural hatası"
         if self.msg:
@@ -240,6 +242,9 @@ class CRAFTCAD_OT_sketch_edit(View, Actions, Space3D, Paint, bpy.types.Operator)
             if self.ref_snap:
                 text += " · referansa yakala"
         self.title = text
+        if not features.on("help"):             # aşamalı arayüz: kısayol listesi yok
+            context.workspace.status_text_set(None)
+            return
         if self.dim3:
             keys = ("W Seç · G Taşı · R Döndür · S Ölçekle · L Çizgi · V CV spline · I Geçen spline · "
                     "X/Y/Z Çalışma düzlemi + derinlik · Shift+Tab Referansa yakala · "
@@ -410,10 +415,10 @@ class CRAFTCAD_OT_sketch_edit(View, Actions, Space3D, Paint, bpy.types.Operator)
             mode = {"G": "MOVE", "R": "ROTATE", "S": "SCALE"}[t]
             bpy.ops.craftcad.node_transform("INVOKE_DEFAULT", mode=mode)
             return True
-        if t == "TAB" and event.shift and self.dim3:
+        if t == "TAB" and event.shift and self.dim3 and features.on("snap"):
             self.toggle_snap()
             return True
-        if t == "TAB" and self.adv_hover is not None and not self.typed:
+        if t == "TAB" and self.adv_hover is not None and not self.typed and features.on("advice"):
             self.adv_level = 2 if self.adv_level == 1 else 1
             return True
         if t == "ACCENT_GRAVE" and event.ctrl:
@@ -423,10 +428,10 @@ class CRAFTCAD_OT_sketch_edit(View, Actions, Space3D, Paint, bpy.types.Operator)
             return True
         if t in ("X", "DEL") and not event.ctrl:
             return self.delete()
-        if t == "B" and not event.ctrl:
+        if t == "B" and not event.ctrl and features.on("align"):
             self.align()
             return True
-        if t == "C" and not (event.ctrl or event.shift or self.typed):
+        if t == "C" and not (event.ctrl or event.shift or self.typed) and features.on("comb"):
             self.comb = not self.comb
             self.say("Eğrilik tarağı " + ("açık" if self.comb else "kapalı"))
             return True
@@ -435,6 +440,10 @@ class CRAFTCAD_OT_sketch_edit(View, Actions, Space3D, Paint, bpy.types.Operator)
             shift_tool = {"T": "SMOOTH", "Y": "CONS" if self.dim3 else None}.get(t)
         key_tool = None if (event.ctrl or event.alt or event.shift) else \
             tool_for_key(t, self.dim3)
+        if shift_tool and not features.tool_on(shift_tool):
+            shift_tool = None
+        if key_tool and not features.tool_on(key_tool):
+            key_tool = None
         if shift_tool or key_tool:
             if self.typed:
                 return True

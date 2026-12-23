@@ -448,18 +448,39 @@ class CRAFTCAD_PT_surface(bpy.types.Panel):
     bl_category = "CraftCAD"
     bl_label = "CraftCAD: Yüzey"
 
+    @classmethod
+    def poll(cls, context):
+        from . import features
+        return features.on("surface")
+
     def draw(self, context):
+        from . import features
+        on = features.on
         lay = self.layout
         col = lay.column(align=True)
         col.operator("craftcad.surface_pick", icon="RESTRICT_SELECT_OFF")
         col.operator("craftcad.surface_network", icon="SURFACE_NSURFACE")
-        col.operator("craftcad.example_network", icon="MESH_GRID")
+        if on("example"):
+            col.operator("craftcad.example_network", icon="MESH_GRID")
         if LAST["msgs"]:
             box = lay.box()
             box.label(text="Ağ denetimi", icon="ERROR")
             for m in LAST["msgs"][:8]:
                 box.label(text=m, icon="CANCEL")
+        if on("analysis"):
+            self.draw_analysis(context, lay)
+        obj = context.active_object
+        if not is_surface(obj):
+            return
+        d = data(obj)
+        if on("report") or on("rebuild") or on("flip") or d.get("status") != "ok":
+            self.draw_state(context, lay, obj, d, on)
+        if on("report"):
+            self.draw_report(lay, d)
+        if on("g1"):
+            self.draw_neighbours(lay, obj, d)
 
+    def draw_analysis(self, context, lay):
         from . import surfview
         ab = lay.box()
         ab.label(text="Analiz")
@@ -479,36 +500,41 @@ class CRAFTCAD_PT_surface(bpy.types.Panel):
         if mode != "NONE":
             ab.label(text="Ortak kenar: yeşil G2 · sarı G1 · kırmızı G0 · mor açık")
 
-        obj = context.active_object
-        if not is_surface(obj):
-            return
-        d = data(obj)
+    def draw_state(self, context, lay, obj, d, on):
+        from . import surfview
         box = lay.box()
         box.label(text=obj.name, icon="SURFACE_DATA")
-        box.label(text="Kaynak: " + ", ".join(d.get("sources", [])))
+        if on("report"):
+            box.label(text="Kaynak: " + ", ".join(d.get("sources", [])))
         if d.get("status") == "ok":
-            box.label(text="Durum: güncel", icon="CHECKMARK")
+            if on("report"):
+                box.label(text="Durum: güncel", icon="CHECKMARK")
         else:
             box.label(text="Durum: kurulamadı (eski geometri)", icon="ERROR")
             for m in d.get("messages", [])[:6]:
                 box.label(text=m, icon="CANCEL")
-        row = box.row(align=True)
-        row.operator("craftcad.surface_rebuild", icon="FILE_REFRESH")
-        row.operator("craftcad.surface_flip", icon="NORMALS_FACE")
-        bad = facing_mismatch(obj) if d.get("nurbs") else []
+        if on("rebuild") or on("flip"):
+            row = box.row(align=True)
+            if on("rebuild"):
+                row.operator("craftcad.surface_rebuild", icon="FILE_REFRESH")
+            if on("flip"):
+                row.operator("craftcad.surface_flip", icon="NORMALS_FACE")
+        bad = facing_mismatch(obj) if d.get("nurbs") and on("flip") else []
         if bad:
             box.label(text="Yüzü ters bakıyor: " + ", ".join(bad) + " (Normali çevir düzeltir)",
                       icon="ERROR")
-        if d.get("nurbs"):
+        if d.get("nurbs") and on("rebuild"):
             nu, nv = resolution(obj, S.TensorSurface.from_dict(d["nurbs"]))
             row = box.row()
             row.prop(obj, "craftcad_res", text="Görüntü sıklığı")
             box.label(text=f"Görüntü: {nu} × {nv} bölüm · {nu * nv} yüz "
                            f"({'otomatik' if not obj.craftcad_res else 'elle'}; 0: otomatik)")
         dv = surfview.DEVSTAT.get(obj.name)
-        if context.scene.craftcad_analysis == "DEV" and dv:
+        if context.scene.craftcad_analysis == "DEV" and dv and on("analysis"):
             box.label(text=f"Referanstan sapma: en çok {dv[0]:.3g} mm · ortalama {dv[1]:.3g} mm",
                       icon="MOD_SHRINKWRAP")
+
+    def draw_report(self, lay, d):
         r = d.get("report")
         if r:
             rb = lay.box()
@@ -527,6 +553,9 @@ class CRAFTCAD_PT_surface(bpy.types.Panel):
             if not r.get("reparam_c2", True):
                 rb.label(text="Not: düzensiz kesişim aralıkları (C1 yeniden parametreleme)",
                          icon="INFO")
+
+    def draw_neighbours(self, lay, obj, d):
+        from . import surfview
         nb = surfview.neighbours(obj)
         if nb:
             kb = lay.box()

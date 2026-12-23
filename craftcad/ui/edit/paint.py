@@ -8,7 +8,7 @@ import bpy
 
 from ...core import constraints as C
 from ...core import advise, geom
-from .. import draw, store
+from .. import draw, features, store
 from .defs import AXIS_COLORS, RING_PX, SPLINE_TOOLS, TOOLS
 
 
@@ -204,7 +204,8 @@ class Paint:
         region = bpy.context.region
         if region != self.region:
             return
-        for cid, con in self.sk.constraints.items():
+        glyphs = features.any_constraint_tool()
+        for cid, con in (self.sk.constraints.items() if glyphs else ()):
             pos, label = draw.constraint_anchor(self.sk, con)
             s = self.screen(pos)
             if s is None:
@@ -247,7 +248,10 @@ class Paint:
         x0, y = 80, 112                         # sol alt: Blender'ın kendi yazılarından uzak
         dof = self.an.dof
         head = "Tam kısıtlı" if dof == 0 and self.sk.entities else f"DOF {dof}"
-        draw.text(x0, y, f"Taslak düzenleniyor: {self.obj.name}  ·  {head}", draw.FREE, 12)
+        if not features.on("constraints"):
+            head = ""
+        draw.text(x0, y, f"Taslak düzenleniyor: {self.obj.name}" + (f"  ·  {head}" if head else ""),
+                  draw.FREE, 12)
         draw.text(x0, y - 24, f"Araç: {TOOLS[self.tool][0]}", draw.HOVER, 16)
         draw.text(x0, y - 46, self.hint(), draw.LABEL, 13)
         errs = self.report_.errors

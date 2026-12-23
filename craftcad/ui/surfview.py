@@ -162,7 +162,8 @@ def neighbours(obj):
 def draw_view(ctx):
     scene = ctx.scene
     mode = getattr(scene, "craftcad_analysis", "NONE")
-    if mode == "NONE":
+    from . import features
+    if mode == "NONE" or not features.on("analysis"):
         return
     from .surface import is_surface
     rv3d = ctx.region_data

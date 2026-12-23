@@ -4,7 +4,7 @@ import bpy
 
 from ..core import constraints as C
 from ..core import rules
-from . import draw, edit, store
+from . import draw, edit, features, store
 
 _report_cache = {}      # obje adı -> (rev, rapor)
 
@@ -27,16 +27,20 @@ class CRAFTCAD_PT_sketch(bpy.types.Panel):
 
     def draw(self, context):
         lay = self.layout
+        on = features.on
         col = lay.column(align=True)
-        col.label(text="Yeni taslak:")
-        row = col.row(align=True)
-        for p, name in (("XY", "XY üst"), ("XZ", "XZ ön"), ("YZ", "YZ sağ")):
-            row.operator("craftcad.new_sketch", text=name).plane = p
-        col.operator("craftcad.new_sketch", text="3B taslak", icon="EMPTY_AXIS").plane = "3D"
+        if on("plane2d"):
+            col.label(text="Yeni taslak:")
+            row = col.row(align=True)
+            for p, name in (("XY", "XY üst"), ("XZ", "XZ ön"), ("YZ", "YZ sağ")):
+                row.operator("craftcad.new_sketch", text=name).plane = p
+        if on("sketch3d"):
+            col.operator("craftcad.new_sketch", text="3B taslak", icon="EMPTY_AXIS").plane = "3D"
 
         obj = context.active_object
         if not store.is_sketch(obj):
-            lay.label(text="Etkin obje bir taslak değil", icon="INFO")
+            if on("report"):
+                lay.label(text="Etkin obje bir taslak değil", icon="INFO")
             return
         sk = store.load(obj)
         rep = sketch_report(obj)
@@ -56,6 +60,10 @@ class CRAFTCAD_PT_sketch(bpy.types.Panel):
             row = box.row(align=True)
             row.operator("craftcad.sketch_edit", text="Düzenle", icon="GREASEPENCIL")
             row.operator("craftcad.finish", text="Bitir", icon="CHECKMARK")
+        if not on("report"):                    # aşamalı arayüz: yalnız hatalar
+            for issue in rep.errors:
+                box.label(text=f"{issue.code}: {issue.message}", icon="CANCEL")
+            return
         state = "Bitti" if sk.finished else "Bitmedi"
         box.label(text=f"Durum: {state}", icon="CHECKMARK" if sk.finished else "ERROR")
         dof = rep.analysis.dof
@@ -72,7 +80,7 @@ class CRAFTCAD_PT_sketch(bpy.types.Panel):
         else:
             lay.label(text="Kurallar: sorun yok", icon="CHECKMARK")
 
-        if sk.constraints:
+        if sk.constraints and features.any_constraint_tool():
             cb = lay.box()
             cb.label(text="Kısıtlar ve ölçüler")
             for cid, con in sk.constraints.items():
@@ -90,6 +98,10 @@ class CRAFTCAD_PT_help(bpy.types.Panel):
     bl_category = "CraftCAD"
     bl_label = "CraftCAD: Kısayollar"
     bl_options = {"DEFAULT_CLOSED"}
+
+    @classmethod
+    def poll(cls, context):
+        return features.on("help")
 
     def draw(self, context):
         col = self.layout.column(align=True)
