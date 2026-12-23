@@ -19,8 +19,9 @@ BUTTONS = {
     "ARC": ("Yay", "SPHERECURVE", "Merkez, başlangıç ve bitişle yay"),
     "SPLINE": ("CV Spline", "CURVE_NCURVE",
                "Kontrol noktalarıyla B-spline (eğri noktalardan geçmez)"),
-    "FITSPLINE": ("Geçen Spline", "CURVE_BEZCURVE",
-                  "Tıklanan noktalardan tam geçen spline (interpolasyon)"),
+    "FITSPLINE": ("Spline", "CURVE_BEZCURVE",
+                  "Tıklanan noktalardan tam geçen spline (interpolasyon). Referans yüzeyde "
+                  "çizmek için bu: noktalar yüzeye yakalanır, sonra İzdüşür eğriyi oturtur"),
     "CONS": ("Yardımcı", "STROKE",
              "Öğeyi yardımcı geometriye çevirir (ağa ve yüzeye girmez) ya da geri alır"),
     "DIM": ("Ölçü", "DRIVER_DISTANCE", "Uzunluk, çap, yarıçap ya da iki düğüm arası mesafe"),
@@ -38,7 +39,7 @@ BUTTONS = {
     "JUNCTION": (None, "AUTOMERGE_ON", "Düğümdeki birleşimin sürekliliğini seçer: G0 / G1 / G2. "
                  "3B'de üç ya da daha çok eğrinin düğümünde ortak teğet düzlemi açar / kapatır (yamalar arası G1 için)"),
 }
-CREATE = ("LINE", "CIRCLE", "ARC", "SPLINE", "FITSPLINE")
+CREATE = ("LINE", "CIRCLE", "ARC", "FITSPLINE", "SPLINE")   # eski şeritteki sıra: önce Spline
 MODIFY = ("SELECT", "CONS")
 CONSTRAIN = ("DIM", "HV", "AXIS", "PARALLEL", "PERP", "EQUAL", "TANGENT", "SMOOTH", "POINT_ON",
              "MIDPOINT", "FIX", "ONPLANE", "JUNCTION")

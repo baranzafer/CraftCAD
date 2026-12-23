@@ -1,5 +1,18 @@
 # Değişiklikler
 
+## 0.3.23 — Araç satırında spline sırası eski şeritteki gibi
+
+- Kullanıcı temizlikten sonra yüzeye eğri çizmenin bozulduğunu düşündü. Gerçek Blender'la
+  0.3.7, 0.3.19, 0.3.21 ve 0.3.22 aynı dosyada ölçüldü: hiçbir şey bozulmamış.
+  - Geçen Spline (I) ve Çizgi (L) her sürümde bütün noktaları yüzeye yakalıyor.
+  - CV Spline (V) 0.3.22'ye kadar hiçbir sürümde ara noktaları yakalamıyordu (kural 0.0.3'ten).
+- Neden: eski şeritte öndeki "Spline" düğmesi Geçen Spline'dı, CV Spline açılır menüdeydi.
+  Temizlikten sonraki araç satırında önce "CV Spline" geliyordu; kullanıcı alışkanlıkla ona
+  bastı.
+- Araç satırı eski sıraya döndü: önce "Spline" (Geçen Spline), sonra "CV Spline". İpucunda
+  referans yüzeyde çizmek için hangisinin kullanılacağı yazıyor.
+- 0.3.22'deki iyileştirme kaldı: CV Spline noktaları da artık yüzeye yakalanıyor.
+
 ## 0.3.22 — Düzeltme: CV Spline noktaları referans yüzeye yakalanıyor
 
 - **Hata:** CV Spline (V) ile referans yüzeyde çizerken yalnız ilk nokta yüzeye yakalanıyordu;
