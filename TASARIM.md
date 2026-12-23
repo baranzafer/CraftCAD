@@ -111,7 +111,10 @@ Kötü topolojili bir mesh'i temize çekmek için mesh **yalnızca kalıptır**:
 kurallara girmez. Yakalanan ya da izdüşen nokta taslağa kesin koordinat olarak yazılır, mesh'le
 canlı bağ (kısıt) kurulmaz; mesh'in yüzey normali üçgenlemeye bağlıdır, çözücü ona yaslanırsa
 kesinlik biter. İzdüşen eğri çoklu çizgi olarak saklanmaz: n noktadan geçen kesin geçiş
-spline'ı oturtulur, referanstan en büyük sapması yazılır. Yüzeyin referanstan işaretli
+spline'ı oturtulur, referanstan en büyük sapması yazılır. CV spline ise "Yüzeye oturt" ile
+CV spline olarak kalır (0.3.24). Eğrinin yüzeye karesel uzaklığı, çizilen yoldan ayrılmadan en
+küçüklenir (Gauss-Newton). Sonuç kesin bir B-spline'dır, mesh'le bağı kalmaz. Uçlar yüzeyde
+sabittir, kısıtlı CV'ler yerinde kalır; en büyük ve ortalama sapma yazılır. Yüzeyin referanstan işaretli
 uzaklığı "Sapma" analiziyle renkle ve sayıyla gösterilir; bilgi verir, kapı değildir.
 
 ## 5. Yol haritası
@@ -128,6 +131,7 @@ uzaklığı "Sapma" analiziyle renkle ve sayıyla gösterilir; bilgi verir, kap�
 | **0.3.17** | Düğümde ortak teğet düzlem kısıtı (3+ eğri): çok yamalı köşelerde yamalar arası G1 | Tampon örneğinde üç ortak kenar G1, açı < 0,01° |
 | **0.3.7** | Referans mesh (retopoloji): yüzeye yakalama, izdüşüm + kesin spline oturtma, yüzeyin referanstan sapması | Mesh geometriye girmez; sapma mm olarak raporlanır |
 | ~~0.3.8–0.3.19~~ | Özel şerit, tema ve ikon çalışmaları: 0.3.20'de kullanıcının isteğiyle silindi (geçmişi git'te) | — |
+| **0.3.24** | CV spline'ı referans yüzeye oturtma (en yakın, en küçük kareler) | Eğri CV spline kalır; amaç en küçük (test); sapma mm olarak yazılır |
 | **0.3.20** | Temizlik: yalnız Blender'ın kendi arayüzü; düzenleme operatörü konulara bölündü | Bölünen metotlar eskisiyle ast düzeyinde aynı; çekirdek testleri değişmeden geçer |
 | 0.4.0 | Dikme ile katı (kapalı kabuk); raylı loft | Hacim SolidCraft ile tolerans içinde |
 

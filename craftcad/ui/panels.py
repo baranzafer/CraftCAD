@@ -115,7 +115,7 @@ class CRAFTCAD_PT_help(bpy.types.Panel):
             "3B: x;y;z yazıp Enter → koordinat",
             "3B: H Eksene paralel · Q Düzlem üstünde",
             "3B: başka taslağa yakala → bağlı düğüm",
-            "3B: Shift+Tab referans yüzeye yakala · araç satırında İzdüşür",
+            "3B: Shift+Tab referans yüzeye yakala · araç satırında İzdüşür, Oturt",
             "Sayı yaz + Enter: uzunluk / çap / yarıçap",
             "Ctrl+Z / Ctrl+Shift+Z · B Görünümü hizala",
             "Enter Bitir (kurallar geçerse) · Esc Çık",

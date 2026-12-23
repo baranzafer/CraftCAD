@@ -84,6 +84,10 @@ class CRAFTCAD_OT_edit_cmd(bpy.types.Operator):
         ("ALIGN", "Görünümü Hizala", "Görünümü taslak düzlemine çevirir (B)"),
         ("SNAP", "Referansa Yakala", "3B: çizerken ve sürüklerken imleç referans mesh'in yüzeyine "
                  "yakalanır; nokta kesin koordinat olarak yazılır (Shift+Tab)"),
+        ("FIT", "Yüzeye Oturt", "3B: seçili CV spline'ları referans mesh'e en yakın biçimde oturtur; "
+                "eğri CV spline olarak kalır. Eğrinin yüzeye uzaklığının karelerinin toplamı en "
+                "küçüklenir; uçlar yüzeyde sabit, kısıtlı CV'ler yerinde kalır. Referanstan en "
+                "büyük ve ortalama sapma yazılır (CV sayısı: CraftCAD: Referans paneli)"),
         ("PROJECT", "İzdüşür", "3B: seçili eğri ve düğümleri referans mesh'e izdüşürür. Eğri, "
                     "panelde seçilen sayıda noktadan geçen kesin spline olur; referanstan sapması "
                     "yazılır (yön ve nokta sayısı: CraftCAD: Referans paneli)"),
@@ -107,6 +111,8 @@ class CRAFTCAD_OT_edit_cmd(bpy.types.Operator):
             e.say("Eğrilik tarağı " + ("açık" if e.comb else "kapalı"))
         elif self.cmd == "SNAP":
             e.toggle_snap()
+        elif self.cmd == "FIT":
+            e.fit_selected()
         elif self.cmd == "PROJECT":
             e.project_selected()
         else:
@@ -178,6 +184,7 @@ def draw_sketch_tools(self, context):
         row = _group(lay, "Referans")
         _cmd(row, "SNAP", "SNAP_ON" if e.ref_snap else "SNAP_OFF", depress=e.ref_snap)
         _cmd(row, "PROJECT", "MOD_SHRINKWRAP", text="İzdüşür")
+        _cmd(row, "FIT", "SURFACE_NCURVE", text="Oturt")
     row = _group(lay, "Kısıtla")
     for name in CONSTRAIN:
         _tool(row, name, e.dim3)

@@ -1,5 +1,39 @@
 # Değişiklikler
 
+## 0.3.24 — CV spline'ı referans yüzeye oturtma
+
+- **Yeni:** araç satırında Referans › **Oturt**. Seçili CV spline'ları referans mesh'e en
+  yakın biçimde oturtur; eğri **CV spline olarak kalır** (İzdüşür ise geçen spline'a çevirir).
+  - CV sayısı CraftCAD: Referans panelinde ("CV sayısı"; 0: şimdiki sayı).
+  - Uçlar yüzeye iner ve sabit kalır. Kısıtlı ya da başka eğriyle paylaşılan ara CV'ler yerinde
+    kalır; böyle bir CV varsa CV sayısı değişmez (mesajla reddedilir).
+  - Sonuçta referanstan en büyük ve ortalama sapma yazılır. Geri al (Ctrl+Z) eski CV'leri getirir.
+- **Yöntem (ilkeye uygun):** eğrinin yüzeye uzaklığının karelerinin toplamı en küçüklenir
+  (Gauss-Newton, karesel uzaklık en küçüklemesi).
+  - Her turda eğrinin 200'den çok noktası için yüzeyin en yakın noktası ve normali bulunur.
+    CV'ler doğrusal en küçük kareler çözümüyle güncellenir.
+  - Hiçbir tur sapmayı artırmaz (adım küçültme; gerekirse saf en yakın nokta adımı).
+  - Küçük bir yol terimi eğriyi çizilen yolda tutar; o olmadan eğri yüzey üstünde kayıp
+    kıvrılıyordu.
+  - Sonuç kesin bir B-spline'dır: mesh'le bağ ya da kısıt kalmaz, mesh geometriye girmez.
+- **Gerçek Blender'la ölçüldü** (kullanıcının tamponu, önden 1,6 m'lik yatay yol, 4 CV ile
+  çizildi; önce yüzeyden en çok 61 mm, ortalama 42 mm):
+
+  | CV | en çok | ortalama |
+  |---|---|---|
+  | 4 | 8,1 mm | 3,1 mm |
+  | 6 | 4,0 mm | 1,4 mm |
+  | 12 | 2,9 mm | 0,48 mm |
+  | 20 | 2,5 mm | 0,42 mm |
+
+  - Karşılaştırma: aynı yolda İzdüşür (geçen spline) 12 noktayla 22 mm / 4,7 mm.
+  - Sınır: mesh'in yüzleri düz olduğundan sapma birkaç mm'nin altına zor iner. CV arttıkça
+    eğrilik dalgalanır (6 CV'de 3, 12 CV'de 17 eğrilik ucu); pürüzsüzlük için az CV.
+- **Testler:** silindirde CV spline yüzeye oturuyor ve CV spline kalıyor; çok CV daha yakın;
+  yakınsamada amaç en küçük (rastgele küçük oynatmalar azaltamıyor); eğri yolda kalıyor;
+  kısıtlı CV yerinde; CV sayısı değişimi reddediliyor; referans dışında taslak değişmiyor.
+- Temizlikten kalan iki satır birleşmesi düzeltildi (davranış aynı).
+
 ## 0.3.23 — Araç satırında spline sırası eski şeritteki gibi
 
 - Kullanıcı temizlikten sonra yüzeye eğri çizmenin bozulduğunu düşündü. Gerçek Blender'la

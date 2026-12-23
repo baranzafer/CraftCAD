@@ -6,7 +6,7 @@ Bu dosya, Claude ile yürütülen geliştirme sohbetinin devir notudur. Başka b
 > `baranzafer/CraftCAD` deposundaki `DEVAM.md`, `DEGISIKLIKLER.md` ve `TASARIM.md`'yi oku ve
 > kaldığımız yerden devam et.
 
-Son durum: **0.3.23** (2026-12-23): araç satırında önce "Spline" (Geçen Spline), sonra CV Spline (eski şeritteki sıra; kullanıcı CV'ye basıp yakalamanın bozulduğunu sanmıştı, ölçümle hiçbir şeyin bozulmadığı görüldü). **0.3.22**: CV Spline noktaları referans yüzeye yakalanıyor (önce yalnız ilk nokta). **0.3.21** (2026-12-22): 0.3.20'nin metot içi import hatası düzeltildi (3B taslak açılmıyordu); bütün göreli importları denetleyen test eklendi. **0.3.20**: eklenti temize çekildi. Tasarım katmanı (Figma şeridi, tema, ikon seti / düzenleyici, araç çubuğu) tamamen silindi; araçlar N panelinde ve düzenlerken araç satırında, Blender'ın hazır ikonlarıyla. Taslak düzenleme operatörü `ui/edit/` paketine bölündü (mantık birebir). Çekirdekte (`core/`) yalnız biçim düzeltmesi (kullanılmayan bir import, bir satır kırılımı); hesap değişmedi. 0.3.18: yamaların yönü tutarlı. 0.3.17: düğümde ortak teğet düzlem kısıtı.
+Son durum: **0.3.24** (2026-12-23): CV spline'ı referans yüzeye oturtma (araç satırında Referans › Oturt; CV sayısı CraftCAD: Referans panelinde). Eğri CV spline kalır; uzaklığın karesi Gauss-Newton ile en küçüklenir, küçük bir yol terimi eğriyi çizilen yolda tutar (`core/project.py` `fit_cv`). **0.3.23**: araç satırında önce "Spline" (Geçen Spline), sonra CV Spline (eski şeritteki sıra; kullanıcı CV'ye basıp yakalamanın bozulduğunu sanmıştı, ölçümle hiçbir şeyin bozulmadığı görüldü). **0.3.22**: CV Spline noktaları referans yüzeye yakalanıyor (önce yalnız ilk nokta). **0.3.21** (2026-12-22): 0.3.20'nin metot içi import hatası düzeltildi (3B taslak açılmıyordu); bütün göreli importları denetleyen test eklendi. **0.3.20**: eklenti temize çekildi. Tasarım katmanı (Figma şeridi, tema, ikon seti / düzenleyici, araç çubuğu) tamamen silindi; araçlar N panelinde ve düzenlerken araç satırında, Blender'ın hazır ikonlarıyla. Taslak düzenleme operatörü `ui/edit/` paketine bölündü (mantık birebir). Çekirdekte (`core/`) yalnız biçim düzeltmesi (kullanılmayan bir import, bir satır kırılımı); hesap değişmedi. 0.3.18: yamaların yönü tutarlı. 0.3.17: düğümde ortak teğet düzlem kısıtı.
 
 ## Çalışma kuralları (kullanıcının kalıcı istekleri)
 
@@ -62,6 +62,14 @@ Son durum: **0.3.23** (2026-12-23): araç satırında önce "Spline" (Geçen Spl
 
 ## Bekleyenler
 
+- **Kullanıcının 0.3.24 testi (Yüzeye oturt):** tamponda CV spline çizip Oturt. Bulutta gerçek
+  Blender'la ölçüldü (önden yatay yol, 1,6 m): 4 CV 8,1 / 3,1 mm, 6 CV 4,0 / 1,4 mm, 12 CV
+  2,9 / 0,48 mm, 20 CV 2,5 / 0,42 mm (en çok / ortalama). Önce 61 / 42 mm. Süre 0,1–3,6 s.
+  - Açık: en büyük sapma yaklaşık 2–3 mm'nin altına inmiyor (mesh'in yüzleri düz: en yakın
+    nokta ve normal yüzden yüze sıçrıyor). Çok CV eğriliği dalgalandırır (6 CV: 3, 12 CV: 17
+    eğrilik ucu).
+  - Ayar: `fit_cv(w_path=0.01)`. Yol terimi olmadan 12 CV'de 3,8 mm yarıçaplı kıvrım çıktı;
+    yalnız yana kaymayı cezalandırmak sivri uç verdi (ikisi de ölçüldü, bırakıldı).
 - **Kullanıcının 0.3.20 testi (temizlenmiş eklenti):** taslak çizme / düzenleme / bitirme, araç
   satırı, G / R / S ve gizmo, yüzey kurma, Edges seçimi, G1 uydurma, referans yakalama. Bölme
   metotları birebir taşıdı (ast ile karşılaştırıldı) ama Blender'da denenmedi.

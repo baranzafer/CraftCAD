@@ -78,8 +78,71 @@ class Space3D:
             msg += " · kısıtlar tam sağlanamadı"
         if res.missed:
             msg += f" · {len(res.missed)} atlandı: {res.missed[0][1]}"
-        self.selection = {("E", e) for e in res.entities if e in self.sk.entities} |             {("P", p) for p in pids if p in self.sk.points}
+        self.selection = {("E", e) for e in res.entities if e in self.sk.entities} | \
+            {("P", p) for p in pids if p in self.sk.points}
         self.commit(msg, bool(res.missed) or not r.ok)
+        return True
+
+    def _near_fn(self):
+        """Taslak mm noktaları -> [(referansın en yakın noktası mm, birim normal) ya da None]."""
+        k, fr = self.k, self.fr
+        objs = refmesh.refs()
+        rot = fr.to_3x3().inverted()
+
+        def near(points):
+            out = []
+            for q in points:
+                h = refmesh.nearest(self.world(q), objs)
+                if h is None:
+                    out.append(None)
+                    continue
+                nrm = rot @ h[1]
+                out.append((store.to_sketch(self.obj, h[0], k, fr, 3), tuple(nrm.normalized())))
+            return out
+        return near
+
+    def fit_selected(self):
+        """Seçili CV spline'ları referans yüzeye en yakın biçimde oturtur (CV spline kalırlar)."""
+        from ...core import project
+        if not self.dim3:
+            self.say("Oturtma 3B taslakta", True)
+            return True
+        if not refmesh.refs():
+            self.say("Referans mesh yok: CraftCAD: Referans panelinden bir mesh'i referans yapın", True)
+            return True
+        eids = [r for kind, r in self.selection if kind == "E"]
+        cvs = [e for e in eids if self.sk.entities.get(e, {}).get("type") == "spline"]
+        if not cvs:
+            self.say("Önce Seç aracıyla oturtulacak CV spline'ı seçin (geçen spline için İzdüşür)", True)
+            return True
+        ncv = bpy.context.scene.craftcad_fit_cv
+        self.reset_stage()
+        near = self._near_fn()
+        done, failed = [], []
+        for eid in cvs:
+            r = project.fit_cv(self.sk, eid, ncv, near)
+            (done if r.ok else failed).append((eid, r))
+        s = solver.solve(self.sk)
+        msg = ""
+        if done:
+            worst = mean = 0.0
+            for eid, _ in done:
+                w, m = project.deviation_stats(self.sk, eid, self.ref_dist)
+                worst, mean = max(worst, w), max(mean, m)
+            ncvs = sorted({r.ncv for _, r in done})
+            msg = (f"Oturtuldu: {len(done)} CV spline ({'/'.join(map(str, ncvs))} CV) · referanstan "
+                   f"en çok {worst:.3g} mm, ortalama {mean:.3g} mm")
+            pinned = sum(r.fixed for _, r in done)
+            if pinned:
+                msg += f" · {pinned} kısıtlı CV yerinde kaldı"
+        if failed:
+            msg += (" · " if msg else "") + f"{len(failed)} atlandı: {failed[0][1].message}"
+        if eids and len(cvs) < len(eids):
+            msg += " · CV spline olmayanlar atlandı (onlar için İzdüşür)"
+        if not s.ok:
+            msg += " · kısıtlar tam sağlanamadı"
+        self.selection = {("E", e) for e, _ in done if e in self.sk.entities}
+        self.commit(msg, bool(failed) or not s.ok)
         return True
 
     def start_depth(self, axis, base, mx, my):

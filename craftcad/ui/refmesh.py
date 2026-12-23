@@ -141,7 +141,10 @@ class CRAFTCAD_PT_reference(bpy.types.Panel):
         col.label(text="İzdüşüm (3B taslakta seçili eğriler)")
         col.prop(sc, "craftcad_proj_dir", expand=True)
         col.prop(sc, "craftcad_proj_n")
-        lay.label(text="Yakalama: Shift+Tab · İzdüşür: araç satırında", icon="SNAP_FACE")
+        col = lay.column(align=True)
+        col.label(text="Yüzeye oturt (3B taslakta seçili CV spline'lar)")
+        col.prop(sc, "craftcad_fit_cv")
+        lay.label(text="Yakalama: Shift+Tab · İzdüşür, Oturt: araç satırında", icon="SNAP_FACE")
 
 
 def _on_depsgraph(scene, depsgraph):
@@ -169,6 +172,11 @@ def register():
         description=("İzdüşen eğrinin geçeceği nokta sayısı (uçlar dahil). Az nokta daha "
                      "pürüzsüz, çok nokta referansa daha sadık"),
         default=12, min=2, max=200)
+    bpy.types.Scene.craftcad_fit_cv = bpy.props.IntProperty(
+        name="CV sayısı",
+        description=("Yüzeye oturtulan CV spline'ın kontrol noktası sayısı (0: şimdiki sayı). Az CV "
+                     "daha pürüzsüz; çok CV mesh'in yüzlerini izlemeye başlar ve eğriyi dalgalandırır"),
+        default=0, min=0, max=60)
     bpy.app.handlers.depsgraph_update_post.append(_on_depsgraph)
 
 
@@ -178,4 +186,5 @@ def unregister():
     del bpy.types.Object.craftcad_ref
     del bpy.types.Scene.craftcad_proj_dir
     del bpy.types.Scene.craftcad_proj_n
+    del bpy.types.Scene.craftcad_fit_cv
     _trees.clear()

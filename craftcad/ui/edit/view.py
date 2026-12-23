@@ -173,7 +173,8 @@ class View:
             self.cursor = self.nearest_on(self.hover[1], raw)
         elif self.hover and self.hover[0] in ("XP", "XE"):
             self.cursor = self.external_target(self.hover, raw)[0]
-        elif self.ref_snap and self.tool in ("LINE", "SPLINE", "FITSPLINE") and                 self.ref_hit(mx, my) is not None:
+        elif self.ref_snap and self.tool in ("LINE", "SPLINE", "FITSPLINE") and \
+                self.ref_hit(mx, my) is not None:
             self.cursor = self.ref_hit(mx, my)
         elif self.dim3 and self.tool == "LINE" and self.stage:
             s = self.sk.points[self.stage[0]]
