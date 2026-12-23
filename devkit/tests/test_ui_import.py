@@ -156,11 +156,12 @@ def test_features_cover_every_tool():
 
 
 def test_stage_one_shows_only_basic_tools():
-    """Aşama 1: araç satırında yalnız Bitir / Kapat, Spline, Seç ve mıknatıs; kapalı araç
-    kısayolla da seçilemez."""
+    """Aşama 2: araç satırında yalnız Bitir / Kapat, Spline, Seç, mıknatıs, Teğet (T) ve
+    Birleşim (J); kapalı araç kısayolla da seçilemez."""
     ui = _ui()
     from craftcad.ui import draw, features as F, header
-    assert F.ON == {"sketch3d", "fitspline", "select", "snap", "reference", "surface"}
+    assert F.ON == {"sketch3d", "fitspline", "select", "snap", "reference", "surface",
+                    "tangent", "junction", "g1"}
 
     class Lay:
         def __init__(self, out):
@@ -195,13 +196,14 @@ def test_stage_one_shows_only_basic_tools():
     ops = [o for o in out if o[0] != "label"]
     assert ops == [("craftcad.edit_exit", "Bitir"), ("craftcad.edit_exit", "Kapat"),
                    ("craftcad.tool", "Spline"), ("craftcad.tool", "Seç"),
-                   ("craftcad.edit_cmd", "")], ops
+                   ("craftcad.edit_cmd", ""), ("craftcad.tool", ""), ("craftcad.tool", "")], ops
     assert [t for t in out if t[0] == "label"] == [("label", "Oluştur"), ("label", "Değiştir"),
-                                                   ("label", "Referans")]
+                                                   ("label", "Referans"), ("label", "Kısıtla")]
     h = _sketch_session("SELECT", lambda *a: None, lambda mx, my: (mx, my, 0.0))
     keep, draw.redraw_all = draw.redraw_all, lambda: None
-    for off in ("LINE", "SPLINE", "TANGENT", "JUNCTION", "DIM", "CONS"):
+    for off in ("LINE", "SPLINE", "SMOOTH", "DIM", "CONS", "FIX"):
         assert not h.set_tool(off) and h.tool == "SELECT"
     assert h.set_tool("FITSPLINE") and h.tool == "FITSPLINE"
+    assert h.set_tool("TANGENT") and h.set_tool("JUNCTION")
     draw.redraw_all = keep
     assert ui.panels.CRAFTCAD_PT_help.poll(None) is False

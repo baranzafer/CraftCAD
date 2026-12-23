@@ -388,6 +388,8 @@ class CRAFTCAD_OT_surface_match(bpy.types.Operator):
             msgs = data(obj).get("messages", [])
             LAST["issues"], LAST["msgs"] = [], msgs
             self.report({"ERROR"}, "Yüzey kurulamadı: " + "; ".join(msgs[:2]))
+        else:                                   # eski hata yazısı panelde kalmasın
+            LAST["issues"], LAST["msgs"] = [], []
         return {"FINISHED"}
 
 
@@ -555,7 +557,7 @@ class CRAFTCAD_PT_surface(bpy.types.Panel):
                          icon="INFO")
 
     def draw_neighbours(self, lay, obj, d):
-        from . import surfview
+        from . import features, surfview
         nb = surfview.neighbours(obj)
         if nb:
             kb = lay.box()
@@ -568,7 +570,8 @@ class CRAFTCAD_PT_surface(bpy.types.Panel):
                 lvl = int(cur.get("level", 0)) if cur.get("surface") == other else 0
                 row = kb.row(align=True)
                 row.label(text="   Bu kenar:")
-                for v, txt in ((0, "Serbest"), (1, "G1"), (2, "G2")):
+                levels = ((0, "Serbest"), (1, "G1"), (2, "G2"))
+                for v, txt in (levels if features.on("smooth") else levels[:2]):
                     op = row.operator("craftcad.surface_match", text=txt, depress=lvl == v)
                     op.other, op.side, op.level = other, sa, v
 

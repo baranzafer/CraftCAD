@@ -63,6 +63,7 @@ class CRAFTCAD_PT_sketch(bpy.types.Panel):
         if not on("report"):                    # aşamalı arayüz: yalnız hatalar
             for issue in rep.errors:
                 box.label(text=f"{issue.code}: {issue.message}", icon="CANCEL")
+            self.draw_constraints(lay, sk)
             return
         state = "Bitti" if sk.finished else "Bitmedi"
         box.label(text=f"Durum: {state}", icon="CHECKMARK" if sk.finished else "ERROR")
@@ -80,6 +81,10 @@ class CRAFTCAD_PT_sketch(bpy.types.Panel):
         else:
             lay.label(text="Kurallar: sorun yok", icon="CHECKMARK")
 
+        self.draw_constraints(lay, sk)
+
+    @staticmethod
+    def draw_constraints(lay, sk):
         if sk.constraints and features.any_constraint_tool():
             cb = lay.box()
             cb.label(text="Kısıtlar ve ölçüler")

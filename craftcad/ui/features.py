@@ -14,6 +14,10 @@ ON = {
     "snap",         # araç satırında mıknatıs: referans yüzeye yapışma (Shift+Tab)
     "reference",    # N paneli: seçili mesh'i referans yap
     "surface",      # N paneli: Eğri seçerek yüzey, Ağdan yüzey
+    # Aşama 2 (0.3.26): yamalar arası G1
+    "tangent",      # Teğet (T)
+    "junction",     # Birleşim (J): düğümde G0 / G1 / G2, ortak teğet düzlem
+    "g1",           # N paneli › Yüzey › Komşu yamalar: Serbest / G1
 }
 
 # Kapalı olanlar ve neyi açtıkları (sıra: büyük olasılıkla açılma sırası).
@@ -24,8 +28,9 @@ ALL = {
     "snap": "Referans yüzeye yapışma (mıknatıs)",
     "reference": "Seçili mesh'i referans yap",
     "surface": "Eğri seçerek yüzey / Ağdan yüzey",
-    "g1": "Yamalar arası süreklilik: N paneli › Yüzey › Komşu yamalar (Serbest / G1 / G2)",
-    "tangent": "Teğet (T) ve Pürüzsüz (Shift+T) kısıtları",
+    "g1": "Yamalar arası süreklilik: N paneli › Yüzey › Komşu yamalar (Serbest / G1)",
+    "tangent": "Teğet (T) kısıtı",
+    "smooth": "Pürüzsüz (G2, Shift+T) kısıtı ve komşu yamaya G2",
     "junction": "Birleşim (J): düğümde G0 / G1 / G2, ortak teğet düzlem",
     "constraints": "Öteki kısıtlar ve ölçü (D, H, P, U, E, K, M, F, Q), DOF, kısıt listesi",
     "advice": "Belirsiz birleşim halkaları ve hayalet öneriler",
@@ -57,7 +62,7 @@ TOOL_FEATURE = {
     "ARC": "circle",
     "CONS": "construction",
     "TANGENT": "tangent",
-    "SMOOTH": "tangent",
+    "SMOOTH": "smooth",
     "JUNCTION": "junction",
     "DIM": "constraints",
     "HV": "constraints",
@@ -82,4 +87,4 @@ def tool_on(tool):
 
 def any_constraint_tool():
     return any(tool_on(t) for t, f in TOOL_FEATURE.items()
-               if f in ("tangent", "junction", "constraints"))
+               if f in ("tangent", "smooth", "junction", "constraints"))

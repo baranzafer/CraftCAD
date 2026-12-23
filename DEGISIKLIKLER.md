@@ -1,5 +1,23 @@
 # Değişiklikler
 
+## 0.3.26 — Aşama 2: yamalar arası G1
+
+- Açılan yardımcılar (`ui/features.py`):
+  - araç satırında Kısıtla › **Teğet (T)** ve **Birleşim (J)**;
+  - N paneli › Yüzey › **Komşu yamalar**: ortak kenar başına **Serbest / G1** (G2 kapalı);
+  - taslak panelinde kısıt listesi (kısıtı silmek için) ve görünümde kısıt işaretleri.
+- Pürüzsüz (G2, Shift+T) ayrı bir aşama oldu, kapalı.
+- Gereklilik önceki gibi (tek tıkla G1'den vazgeçildi). G1 için ortak kenarın iki ucundaki
+  düğümde, ikinci yamanın kenarı kesen eğrisi ilk yamaya teğet olmalı:
+  - üç eğrinin buluştuğu düğümde J (ortak teğet düzlem);
+  - iki eğride T (ya da J ile G1).
+- **Gerçek Blender'la sınandı:** iki komşu yama, ortak kenar.
+  - J olmadan G1: "N15 … kesen eğri komşu yamaya teğet değil (57,1°)" ile reddediliyor.
+  - İki uçta J sonrası G1: kenarda en büyük açı 0,0006°.
+  - J'nin çözümü düğümleri oynatabilir: bu denemede açı büyük olduğu için en çok 16 mm.
+- **Düzeltme:** başarılı bir G1'den sonra önceki hata yazısı Yüzey panelinde kalıyordu; artık
+  siliniyor.
+
 ## 0.3.25 — Aşamalı arayüz: en yalın hâlinden başla
 
 - Kullanıcının isteği: arayüz en yalın hâlinden başlasın, yardımcılar ihtiyaç oldukça teker
