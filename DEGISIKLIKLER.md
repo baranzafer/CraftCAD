@@ -1,5 +1,25 @@
 # Değişiklikler
 
+## 0.3.27 — Aşama 3: yamaya ara eğri
+
+- **Yeni:** N paneli › Yüzey'de, etkin yama için **"<yama>: eğrileri düzenle"**. Eğri seçerek
+  yüzey aracı o yamanın eğrileri seçili olarak açılır; ara eğri tıklanarak eklenir ya da
+  çıkarılır, Enter aynı yamayı yeniden kurar.
+  - Yamanın adı, yönü ve komşu yamalara G1 uydurması kalır.
+  - Ara eğri kenar adlarını (u0 / v1 …) değiştirebilir. Uydurma, aynı eğrilerden oluşan yeni
+    kenara taşınır; eşi kalmazsa bırakılır ve yazılır.
+- **Nasıl çizilir:** ara eğri ortak kenarda **iki parça** olmalı.
+  - Birinci parça sol sınırdan ortak kenara: ortak kenara tıklayıp Enter.
+  - İkinci parça o düğümden sağ sınıra.
+  - Ortak kenardaki düğümde iki parça **T** ile teğet. Böylece kenarı kesen ara eğri komşu
+    yamaya teğet olur (iki uçtaki J ile aynı koşul) ve G1 korunur.
+- **Gerçek Blender'la sınandı** (yapay model: iki yama, iki uçta J, G1):
+  - ara eğri iki parça ve T: ağlar 2 × 2'den 3 × 2 ve 2 × 3'e çıktı;
+  - G1 korundu: ortak kenarda açı 0,001°, boşluk 4·10⁻⁷ mm;
+  - yüzey ara eğriden 0,00003 mm sapmayla geçiyor.
+- **Testler:** iki parçalı ara eğriyle iki yama Gordon (3 × 2, 2 × 3); T varken G1 kuruluyor,
+  T yokken N15 ile reddediliyor.
+
 ## 0.3.26 — Aşama 2: yamalar arası G1
 
 - Açılan yardımcılar (`ui/features.py`):

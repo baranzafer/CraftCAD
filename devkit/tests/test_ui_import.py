@@ -161,7 +161,7 @@ def test_stage_one_shows_only_basic_tools():
     ui = _ui()
     from craftcad.ui import draw, features as F, header
     assert F.ON == {"sketch3d", "fitspline", "select", "snap", "reference", "surface",
-                    "tangent", "junction", "g1"}
+                    "tangent", "junction", "g1", "interior"}
 
     class Lay:
         def __init__(self, out):

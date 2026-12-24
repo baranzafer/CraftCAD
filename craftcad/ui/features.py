@@ -18,6 +18,8 @@ ON = {
     "tangent",      # Teğet (T)
     "junction",     # Birleşim (J): düğümde G0 / G1 / G2, ortak teğet düzlem
     "g1",           # N paneli › Yüzey › Komşu yamalar: Serbest / G1
+    # Aşama 3 (0.3.27): ara eğri
+    "interior",     # N paneli › Yüzey: etkin yamanın eğrilerini düzenle (ara eğri ekle / çıkar)
 }
 
 # Kapalı olanlar ve neyi açtıkları (sıra: büyük olasılıkla açılma sırası).
@@ -29,6 +31,7 @@ ALL = {
     "reference": "Seçili mesh'i referans yap",
     "surface": "Eğri seçerek yüzey / Ağdan yüzey",
     "g1": "Yamalar arası süreklilik: N paneli › Yüzey › Komşu yamalar (Serbest / G1)",
+    "interior": "Yamanın eğrilerini düzenle: ara eğri ekle / çıkar (kenar uydurmaları kalır)",
     "tangent": "Teğet (T) kısıtı",
     "smooth": "Pürüzsüz (G2, Shift+T) kısıtı ve komşu yamaya G2",
     "junction": "Birleşim (J): düğümde G0 / G1 / G2, ortak teğet düzlem",

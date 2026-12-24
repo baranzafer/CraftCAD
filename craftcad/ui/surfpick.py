@@ -6,6 +6,11 @@ seçili ağ eğrisinin düğümünde) kesiliyorsa tek başına kenar olabilir. H
 denetlenir; durum ekranın altında yazar, hata yerleri kırmızı gösterilir. Enter yüzeyi kurar.
 Aynı eğri birden çok yamanın ağında kullanılabilir: komşu yamalar ortak kenarı böyle paylaşır.
 
+Yamanın eğrilerini düzenle (target): var olan yamanın eğrileri seçili başlar; ara eğri eklenip
+çıkarılabilir. Enter aynı yamayı yeni eğrilerle yeniden kurar; adı, yönü ve komşu yamalara
+uydurmaları (G1) kalır. Uydurmalar kenarın eğrileriyle eşlenir (ara eğri kenar adlarını
+değiştirebilir); eşi kalmayan uydurma bırakılır ve yazılır.
+
 Seçili eğriler 4'ten çok kenarlı bir döngüyse 4 kenar senaryoları (core.advise) hayalet olarak
 gösterilir: Tab sonrakine geçer, Enter uygular (taslak değişir, Ctrl+Z geri alır).
 """
@@ -29,9 +34,19 @@ class CRAFTCAD_OT_surface_pick(bpy.types.Operator):
                       "Enter yüzeyi kurar")
     bl_options = {"REGISTER", "UNDO"}
 
+    target: bpy.props.StringProperty(
+        name="Yama", description="Eğrileri düzenlenecek yama (boş: yeni yama)", default="")
+
     @classmethod
     def poll(cls, context):
         return context.area is not None and context.area.type == "VIEW_3D" and draw.EDIT is None
+
+    @classmethod
+    def description(cls, context, props):
+        if props.target:
+            return ("Yamanın eğrilerini düzenler: ara eğri ekleyin ya da çıkarın (tık). Enter "
+                    "yamayı yeni eğrileriyle yeniden kurar; adı ve komşu yamalara G1 uydurması kalır")
+        return cls.bl_description
 
     def invoke(self, context, event):
         self.area = context.area
@@ -39,7 +54,16 @@ class CRAFTCAD_OT_surface_pick(bpy.types.Operator):
         if not self.curves:
             self.report({"ERROR"}, "Bitmiş taslakta eğri yok")
             return {"CANCELLED"}
-        return self.start(context)
+        tgt = bpy.data.objects.get(self.target) if self.target else None
+        if self.target and not surf.is_surface(tgt):
+            self.report({"ERROR"}, f"Yama bulunamadı: {self.target}")
+            return {"CANCELLED"}
+        ret = self.start(context)
+        if tgt is not None:
+            self.sel = {(n, int(e)) for n, e in surf.data(tgt).get("curves") or []
+                        if (n, int(e)) in self.curves}
+            self.validate()
+        return ret
 
     def load_curves(self, context):
         k = store.mm_per_bu(context)
@@ -116,6 +140,13 @@ class CRAFTCAD_OT_surface_pick(bpy.types.Operator):
                 self.err = True                     # sebep zaten durum satırında
                 return {"RUNNING_MODAL"}
             names = sorted({n for n, _ in self.sel})
+            tgt = bpy.data.objects.get(self.target) if self.target else None
+            if surf.is_surface(tgt):
+                ok, note = surf.set_curves(tgt, names, sorted(self.sel), self.result)
+                msg = (f"{tgt.name} yeni eğrileriyle kuruldu" if ok else
+                       f"{tgt.name} kurulamadı: " + "; ".join(surf.data(tgt).get("messages", [])[:1]))
+                self.report({"INFO"} if ok else {"ERROR"}, msg + (" · " + note if note else ""))
+                return self.end(context, {"FINISHED"})
             surf.new_surface(context, names, self.result, sorted(self.sel))
             self.report({"INFO"}, self.status)
             return self.end(context, {"FINISHED"})
@@ -262,7 +293,8 @@ class CRAFTCAD_OT_surface_pick(bpy.types.Operator):
         for s, col in reversed(rows):
             y += 20
             draw.text(80, y, s, col, 13)
-        draw.text(80, y + 24, f"Eğri seçerek yüzey · {len(self.sel)} öğe seçili", draw.LABEL, 14)
+        head = f"{self.target}: eğrileri düzenle" if self.target else "Eğri seçerek yüzey"
+        draw.text(80, y + 24, f"{head} · {len(self.sel)} öğe seçili", draw.LABEL, 14)
 
 
 classes = (CRAFTCAD_OT_surface_pick,)

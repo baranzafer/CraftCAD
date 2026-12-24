@@ -264,6 +264,32 @@ def flip_connected(obj):
     return len(seen)
 
 
+def set_curves(obj, names, curves, res):
+    """Var olan yamanın eğrilerini değiştirir (ara eğri ekle / çıkar) ve yeniden kurar.
+
+    Komşuya uydurmalar (match) kenar adıyla saklanır; yeni ağda aynı kenarın adı değişebilir.
+    Her uydurma, eski kenarın eğri listesiyle aynı listeye sahip yeni kenara taşınır; eşi yoksa
+    bırakılır. res: yeni eğrilerle (uydurmasız) kurulmuş sonuç. Dönüş: (kuruldu mu, not)."""
+    d = data(obj)
+    old_sides = d.get("sides") or {}
+    new_sides = res.sides if res is not None else {}
+    by_curves = {tuple(sorted(v)): k for k, v in new_sides.items()}
+    match, lost = {}, []
+    for side, m in (d.get("match") or {}).items():
+        new = by_curves.get(tuple(sorted(old_sides.get(side, []))))
+        if new is None:
+            lost.append(f"{side} → {m['surface']}")
+        else:
+            match[new] = m
+    d["match"] = match
+    d["sources"] = list(names)
+    d["curves"] = [[n, int(e)] for n, e in curves]
+    obj[KEY] = json.dumps(d)
+    ok = rebuild(obj)
+    note = ("kenarı bulunamayan uydurma bırakıldı: " + ", ".join(lost)) if lost else ""
+    return ok, note
+
+
 def new_surface(context, names, res, curves=None):
     me = bpy.data.meshes.new("Yüzey")
     obj = bpy.data.objects.new("Yüzey", me)
@@ -475,6 +501,9 @@ class CRAFTCAD_PT_surface(bpy.types.Panel):
         if not is_surface(obj):
             return
         d = data(obj)
+        if on("interior"):
+            lay.operator("craftcad.surface_pick", text=f"{obj.name}: eğrileri düzenle",
+                         icon="CURVE_PATH").target = obj.name
         if on("report") or on("rebuild") or on("flip") or d.get("status") != "ok":
             self.draw_state(context, lay, obj, d, on)
         if on("report"):
